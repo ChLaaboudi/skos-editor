@@ -2,6 +2,14 @@
 
 A standalone SKOS and XKOS vocabulary editor that runs entirely in the browser. No server, no database, no installation: the vocabulary stays in the user's browser until it is exported.
 
+## Viewer
+
+Press **View** for a read-only display of the vocabulary: overview of the scheme, concept pages (labels, notes, hierarchy, mappings, identifiers) and correspondences. Press **Edit** to go back.
+
+- `?view` opens the page in the viewer.
+- `?view&file=examples/xkos_example.ttl` opens a Turtle file in the viewer: a file of this repository, or a full web address (the other site must allow it with CORS).
+- The viewer saves nothing. A file opened in it does not replace the vocabulary saved by the editor, unless you press Edit and confirm.
+
 ## Features
 
 - Open a SKOS vocabulary from a Turtle file, by pasting Turtle, or load the bundled example (Eurostat authoritative domains, 288 concepts).
