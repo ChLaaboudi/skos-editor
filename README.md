@@ -9,6 +9,27 @@ Press **View** for a read-only display of the vocabulary: overview of the scheme
 - `?view` opens the page in the viewer.
 - `?view&file=examples/xkos_example.ttl` opens a Turtle file in the viewer: a file of this repository, or a full web address (the other site must allow it with CORS).
 - The viewer saves nothing. A file opened in it does not replace the vocabulary saved by the editor, unless you press Edit and confirm.
+- `?view&codelist=AGRAREA` opens the latest version of a Eurostat code list in the viewer.
+- `?view&scheme=http://data.europa.eu/ux2/nace2.1/nace2.1` opens a classification of Cellar in the viewer (the address of classif-mcp must be saved in this browser).
+
+## Eurostat code lists
+
+Press **Open**, then type a code list identifier (`AGRAREA`) or words of its name in English, French or German (`time use`) under "Get from Eurostat or Cellar". The page gets the latest version from the Eurostat SDMx 2.1 dissemination API, converts it to SKOS/XKOS and opens it. Use **Export Turtle** to save the .ttl file.
+
+- Eurostat (ESTAT) code lists only. Only the request for the list goes to Eurostat.
+- Without a namespace, the URIs are local placeholders (`http://classif-mcp.local/estat/<ID>/`): do not publish them as official URIs.
+- The API gives no parent codes, so the lists are flat. Levels are created when the list has a plain LEVEL annotation; otherwise one level holds every code.
+- Annotations that the mapping does not cover are named in the message after loading.
+- The conversion is in `estat-codelist.js`.
+
+## Classifications in Cellar, through classif-mcp
+
+Press **Open**, choose **Classification in Cellar**, then search by name (`NACE`, `CN 2026`). All the classifications published in Cellar with XKOS levels are listed.
+
+- Cellar does not allow calls from a web page (CORS), so the page asks a classif-mcp server, which has the routes `/skos/schemes` and `/skos/scheme`. Give the address of your connector once; it is saved in this browser only.
+- The classification keeps the URIs of the publisher: scheme, levels, concepts, explanatory notes and mappings. Only the skos-xl copies of the labels, and the languages that you did not ask for, are left out.
+- The Combined Nomenclature has about 280,000 triples per language: open it in the viewer.
+- The code is in `cellar.js`.
 
 ## Labels of outside resources
 
@@ -24,6 +45,7 @@ Refresh them with `python3 build/labels.py`. New schemes of Cellar and Caliper a
 
 ## Features
 
+- Get a Eurostat code list by identifier or name, converted from SDMx to SKOS/XKOS, or a classification published in Cellar, through classif-mcp.
 - Open a SKOS vocabulary from a Turtle file, by pasting Turtle, or load the bundled example (Eurostat authoritative domains, 288 concepts).
 - Browse concepts as a list or a tree (skos:broader / skos:narrower), search by label, notation or URI, choose the display language.
 - Edit a concept:
@@ -58,6 +80,8 @@ Refresh them with `python3 build/labels.py`. New schemes of Cellar and Caliper a
 ```
 index.html
 skoskit.min.js
+estat-codelist.js
+cellar.js
 shapes/skos-shapes.ttl
 shapes/xkos-shapes.ttl
 shapes/authoritative-domains-profile.ttl

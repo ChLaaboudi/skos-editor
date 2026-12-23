@@ -141,12 +141,21 @@ pre{background:var(--soft);border:1px solid var(--line);border-radius:10px;paddi
 .tabs button{border:0;border-radius:0;background:none;padding:0 2px;border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs button[aria-current]{border-bottom-color:var(--acc);font-weight:600}
 .tw{overflow-x:auto}.view table{border-collapse:collapse;width:100%}.view th,.view td{text-align:left;vertical-align:top;padding:9px 16px 9px 0;border-bottom:1px solid var(--line)}.view th{color:var(--mute);font-weight:500;font-size:15px}.view tr.on td{font-weight:600}
+.cl{margin-top:28px;padding-top:22px;border-top:1px solid var(--line)}.cl h3{font-size:20px;margin-bottom:8px}
+.clf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.cl summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:15px}
+.cls{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.cls [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:600}
+.clr{list-style:none;margin:8px 0 0;padding:0}.clr button{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;padding:10px 6px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;align-items:baseline}
+@media(max-width:600px){.clr button{grid-template-columns:minmax(0,1fr) auto}.clr button span:nth-child(2){grid-row:2;grid-column:1/-1}}
+.clr button:hover{background:var(--soft)}.clr b,.clr span{overflow-wrap:anywhere}.clr b{font-size:15px}
 .chk{display:flex;gap:8px;align-items:center;min-height:44px}.chk input{width:22px;min-height:22px}
 </style>
   <section id="pane" aria-live="polite"></section>
 </main>
 
 <script src="skoskit.min.js"></script>
+<script src="estat-codelist.js"></script>
+<script src="cellar.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -216,16 +225,16 @@ function parseTerm(t){t=t.trim();if(!t)return null;let m;
 const snapshotTtl=()=>new Promise((ok,ko)=>{const w=new Writer({prefixes});w.addQuads(st.getQuads(null,null,null,null));w.end((e,r)=>e?ko(e):ok(r))});
 
 /* ---------- load / save ---------- */
-function load(text,nm){
+function load(text,nm,clean){
   const s=new Store(),pf={};
   const quads=new Parser().parse(text,null,(p,iri)=>{if(p!==undefined&&iri)pf[p]=iri.value||iri});
   s.addQuads(quads);st=s;prefixes={...pf};for(const k of ['skos','rdf'])if(!Object.values(prefixes).includes(NS[k])&&!prefixes[k])prefixes[k]=NS[k];
-  name=nm||'vocabulary.ttl';sel=null;curCorr=null;curAs=null;acQ='';acF='';acP=0;tmp=ro;modeSure=false;undo=[];lastReport=null;$('fV').textContent='–';dirty=false;
+  name=nm||'vocabulary.ttl';sel=null;curCorr=null;curAs=null;acQ='';acF='';acP=0;tmp=ro;modeSure=false;undo=[];clClean=clean?s:null;clSure='';lastReport=null;$('fV').textContent='–';dirty=false;
   langs();refresh();paint();home();persist();msg(`Loaded ${name}: ${s.size} triples.`);xLoad();
 }
 let saveT=null;
 function needPrefix(){if(prefixes.xkos||Object.values(prefixes).includes(NS.xkos))return;const n=x=>st.countQuads(null,F.namedNode(x),null,null);if([LEVEL,CORR,ASSOC,XNOTE].some(c=>st.countQuads(null,TYPE,c,null))||[...XPROPS,...LANGP,...RELP].some(x=>x.startsWith(NS.xkos)&&n(x)))prefixes.xkos=NS.xkos}
-function persist(){if(tmp)return;needPrefix();clearTimeout(saveT);saveT=setTimeout(async()=>{try{localStorage.setItem(LS,JSON.stringify({ttl:await snapshotTtl(),name,shapes}))}catch(e){}},400)}
+function persist(){if(tmp)return;needPrefix();clearTimeout(saveT);saveT=setTimeout(async()=>{try{localStorage.setItem(LS,JSON.stringify({ttl:await snapshotTtl(),name,shapes}))}catch(e){msg(`${name} could not be saved in this browser: it may be too large. Export it to keep it.`,true)}},400)}
 async function pushUndo(){try{undo.push(await snapshotTtl());if(undo.length>30)undo.shift();$('bUndo').disabled=false}catch(e){}}
 function doUndo(){const t=undo.pop();if(!t)return;const keep=sel;const nm=name;const s=new Store();s.addQuads(new Parser().parse(t));st=s;name=nm;dirty=false;const was=pane;sel=keep&&st.countQuads(F.namedNode(keep),null,null,null)?keep:null;$('bUndo').disabled=!undo.length;refresh();was==='levels'?levelsView():was==='assocs'||was==='assoc'?assocsView(true):was==='corr'||was==='corrs'?(curCorr&&st.countQuads(F.namedNode(curCorr),null,null,null)?corrView(curCorr):corrsView()):sel?openC(sel,true):home();persist();msg('Last change undone.')}
 
@@ -259,9 +268,66 @@ function home(open){
   if(ro&&st.size&&!open){sel=null;refresh();overview();return}
   pane='home';
   $('pane').innerHTML=`<div class="empty"><h2>${st.size&&!ro?'Pick a concept to edit':'Open a SKOS vocabulary'}</h2>
-  <p class="mute">Open a Turtle (.ttl) file or paste Turtle. The vocabulary stays in this browser: nothing is sent to a server. ${ro?'The viewer never changes the file, and does not replace the vocabulary saved in the editor.':'Edit concepts, validate them with SHACL shapes, then export the result as Turtle.'}</p>
+  <p class="mute">Open a Turtle (.ttl) file or paste Turtle. The vocabulary stays in this browser: nothing in it is sent to a server. ${ro?'The viewer never changes the file, and does not replace the vocabulary saved in the editor.':'Edit concepts, validate them with SHACL shapes, then export the result as Turtle.'}</p>
   <div class="tools" style="margin-top:14px"><label class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;margin:0">Choose a .ttl file<input id="file" type="file" accept=".ttl,.txt,text/turtle" hidden></label><button id="bPaste">Paste Turtle</button><button id="bExample">Load the SKOS example</button><button id="bExampleX">Load the XKOS example</button></div>
-  <p class="hint" style="margin-top:10px">The SKOS example is the Eurostat authoritative domains code list (288 concepts). The XKOS example is a small fictitious classification in two versions, with levels, explanatory notes and a correspondence.</p></div>`;
+  <p class="hint" style="margin-top:10px">The SKOS example is the Eurostat authoritative domains code list (288 concepts). The XKOS example is a small fictitious classification in two versions, with levels, explanatory notes and a correspondence.</p>
+  ${window.ESTAT&&window.CELLAR?'<section class="cl" id="cl"></section>':''}</div>`;
+  clForm();
+}
+
+/* ---------- Eurostat code lists (estat-codelist.js) and classifications of Cellar (cellar.js) ---------- */
+let clSrc='estat',clBusy=false,clSure='',clClean=null; // clClean: an example or a list just opened here, safe to replace while it is not edited
+function clForm(){
+  if(!$('cl'))return;const E=clSrc==='estat';
+  $('cl').innerHTML=`<h3>Get from Eurostat or Cellar</h3>
+  <div class="cls" role="group" aria-label="Source">${[['estat','Eurostat code list'],['cellar','Classification in Cellar']].map(([k,t])=>`<button type="button" data-cls="${k}" aria-pressed="${k===clSrc}">${t}</button>`).join('')}</div>
+  <p class="mute" style="margin:0">${E?'The latest version of a code list, converted from SDMx to SKOS/XKOS.':'NACE, CPA, CN, PRODCOM, NUTS, GEONOM and others, as published, with their official URIs. They come through your classif-mcp server.'}</p>
+  <form id="clForm" class="clf"><input id="clQ" type="search" aria-label="${E?'Code list identifier or words of its name':'Words of the name of the classification, or its URI'}" placeholder="${E?'AGRAREA, or words such as time use':'NACE, or CN 2026'}" autocomplete="off" spellcheck="false"><button id="clGo" class="pri">${E?'Get code list':'Find'}</button></form>
+  ${E?`<details><summary>Namespace of the URIs (optional)</summary><input id="clB" class="mono" aria-label="Namespace of the URIs" placeholder="${ESTAT.BASE}AGRAREA/" autocomplete="off" spellcheck="false"><p class="hint">It must end with / or #. If empty, the URIs are local placeholders: do not publish them as official URIs.</p></details>`
+  :`<label style="display:block;margin-top:10px">Languages<input id="clL" value="${esc(CELLAR.langs())}" autocomplete="off" spellcheck="false" placeholder="en fr"></label><p class="hint">Up to 5 language codes. Fewer languages load faster.</p>
+  <details id="clD" ${CELLAR.server()?'':'open'}><summary>Address of classif-mcp</summary><input id="clA" class="mono" aria-label="Address of classif-mcp" value="${esc(CELLAR.server())}" autocomplete="off" spellcheck="false" placeholder="https://…/mcp"><p class="hint">The address of your connector. If it needs a key, keep ?key=… in the address. It is saved in this browser only, and is not added to your vocabulary.</p></details>`}
+  <div id="clR" role="region" aria-label="Results"></div>`;
+}
+async function clRun(job){
+  if(clBusy)return;clBusy=true;if($('clGo'))$('clGo').disabled=true;
+  try{await job()}catch(e){msg('Not loaded: '+e.message+'.',true)}
+  clBusy=false;if($('clGo'))$('clGo').disabled=false;
+}
+function clServer(){ // read the settings of the form, if it is open
+  if($('clA')){CELLAR.setServer($('clA').value);CELLAR.setLangs($('clL').value)}
+  if(!CELLAR.server()){if($('clD')){$('clD').open=true;$('clA').focus()}throw new Error('give the address of your classif-mcp server')}
+}
+async function clSearch(){
+  const E=clSrc==='estat',q=$('clQ').value.trim();
+  if(!q){msg(E?'Give a code list identifier, or words of its name.':'Give words of the name, such as NACE.',true);$('clQ').focus();return}
+  if(!E)clServer();
+  msg(E?'Searching the Eurostat code lists…':'Searching the classifications in Cellar…');
+  const f=E?await ESTAT.search(q):await CELLAR.search(q),box=$('clR');
+  if(!box||clSrc!==(E?'estat':'cellar'))return;
+  const hit=E?f.find(c=>c.id===q.toUpperCase()):f.find(c=>c.id===q);if(hit){box.innerHTML='';return clLoad(hit.id)}
+  const max=50,what=E?'code list':'classification';msg(f.length?`${f.length} ${what}${f.length>1?'s':''} found. Choose one.`:`No ${what} matches. Try fewer words.`,!f.length);
+  box.innerHTML=f.length?`<ul class="clr">${f.slice(0,max).map(c=>`<li><button type="button" data-cl="${esc(c.id)}"><b>${esc(E?c.id:c.short)}</b><span>${esc(c.label)}</span><span class="mute">${esc(E?c.version:c.concepts+' concepts')}</span></button></li>`).join('')}</ul>${f.length>max?`<p class="hint" style="margin-top:8px">First ${max} of ${f.length}. Add a word to refine the search.</p>`:''}`:'';
+}
+async function clLoad(id){
+  const E=!/^https?:/.test(id),short=E?id:CELLAR.short(id),base=E&&$('clB')?.value.trim()||'';
+  if(base&&!ESTAT.goodBase(base)){msg('The namespace must be a web address that ends with / or #.',true);$('clB').closest('details').open=true;$('clB').focus();return}
+  if(!E)clServer();
+  // opening a list replaces the vocabulary, and Undo does not bring it back
+  if(!ro&&st.size&&!(clClean===st&&!undo.length)&&clSure!==id){clSure=id;msg(`${short} replaces ${name}, and Undo does not bring it back. Export it first if you need it, or choose ${short} again to go on.`,true);return}
+  clSure='';const S=st,P=pane,still=()=>st===S&&pane===P;
+  msg(`Getting ${short} from ${E?'Eurostat':'Cellar'}…`);
+  if(E){
+    const r=await ESTAT.fetchList(id,base);if(!still())return; // the user went on with something else
+    load(r.ttl,r.id+'.ttl',true);
+    msg([`Loaded ${r.id} ${r.version}, ${r.label}: ${r.codes} codes (${r.languages.join(', ')}).`,
+      r.placeholder?'The URIs are placeholders.':'',
+      r.notConverted.length?`Not converted: ${r.notConverted.join(', ')}.`:'',
+      r.id==='GEO'?'GEO is already published as RDF in Cellar: prefer http://data.europa.eu/8qr/estat_geo/scheme.':''].filter(Boolean).join(' '));
+  }else{
+    const ttl=await CELLAR.fetchScheme(id,mb=>{if(still())msg(`Getting ${short} from Cellar… ${mb} MB`)});if(!still())return;
+    msg(`Opening ${short}…`);await new Promise(ok=>setTimeout(ok,30));if(!still())return;
+    load(ttl,short+'.ttl',true);msg(`Loaded ${short} from Cellar: ${concepts().length} concepts, ${st.size} triples. Languages: ${CELLAR.langs()}.${!ro&&st.size>50000?' It is large: editing will be slow. View is faster.':''}`);
+  }
 }
 function pasteView(){pane='paste';$('pane').innerHTML=`<h2>Paste Turtle</h2><textarea id="pasteT" class="mono" style="min-height:50vh" placeholder="@prefix skos: <http://www.w3.org/2004/02/skos/core#> ."></textarea><div class="bar"><button id="bPasteLoad" class="pri">Load</button><button id="bHome">Cancel</button></div>`}
 
@@ -620,7 +686,7 @@ const vrow=(k,v)=>v?`<div class="vr"><dt>${esc(k)}</dt><dd>${v}</dd></div>`:'';
 const vsec=(h,rows)=>rows?`<section class="vs"><h3>${esc(h)}</h3><dl>${rows}</dl></section>`:'';
 const vlist=(os,lang)=>os.length?`<ul class="vl">${os.slice(0,200).map(o=>`<li>${clink(o,lang)}</li>`).join('')}</ul>${os.length>200?`<p class="mute">First 200 of ${os.length}.</p>`:''}`:'';
 const noteOrder=['definition','xkos:coreContentNote','xkos:inclusionNote','xkos:additionalContentNote','xkos:exclusionNote','scopeNote','note','example','xkos:caseLaw','editorialNote','changeNote','historyNote'].map(x=>pn(x));
-const noteRows=(t,lang)=>noteOrder.map(p=>{const ls=objs(t,p).flatMap(o=>o.termType==='Literal'?[o]:objs(o,I('xkos','plainText')).concat(objs(o,I('rdf','value'))));return vrow(word(p.value),ls.length?texts(ls,lang):'')}).join('');
+const noteRows=(t,lang)=>noteOrder.map(p=>{const ls=objs(t,p).flatMap(o=>o.termType==='Literal'?[o]:(x=>x.length?x:objs(o,I('rdf','value')))(objs(o,I('xkos','plainText'))));return vrow(word(p.value),ls.length?texts(ls,lang):'')}).join('');
 function otherRows(t,lang,skip){const by=new Map();all(t).filter(q=>!skip.has(q.predicate.value)).forEach(q=>{if(!by.has(q.predicate.value))by.set(q.predicate.value,[]);by.get(q.predicate.value).push(q.object)});
   const one=o=>o.termType==='BlankNode'?`<p class="vt">${all(o).filter(q=>!q.predicate.equals(TYPE)).map(q=>`${esc(word(q.predicate.value))}: ${q.object.termType==='BlankNode'?'…':clink(q.object,lang)}`).join('; ')||'(blank node)'}</p>`:`<p class="vt">${clink(o,lang)}</p>`;
   return [...by].map(([p,os])=>{const lit=os.filter(o=>o.termType==='Literal'),rest=os.filter(o=>o.termType!=='Literal');return vrow(word(p),(lit.length?texts(lit,lang):'')+rest.slice(0,100).map(one).join('')+(rest.length>100?`<p class="mute">First 100 of ${rest.length}.</p>`:''))}).join('')}
@@ -675,7 +741,7 @@ function setMode(v){
   // editing a vocabulary opened in the viewer makes it the one saved in this browser
   if(!v&&tmp&&savedName()&&!modeSure){modeSure=true;msg(`Editing replaces ${savedName()}, the vocabulary saved in this browser. Export it first if you need it, or press Edit again.`,true);return}
   const wasTmp=tmp;modeSure=false;ro=v;if(!v)tmp=false;
-  const u=new URL(location);if(v)u.searchParams.set('view','');else{u.searchParams.delete('view');u.searchParams.delete('file')}history.replaceState(null,'',u.href.replace('view=&','view&').replace(/view=($|#)/,'view$1'));
+  const u=new URL(location);if(v)u.searchParams.set('view','');else{u.searchParams.delete('view');u.searchParams.delete('file');u.searchParams.delete('codelist');u.searchParams.delete('scheme')}history.replaceState(null,'',u.href.replace('view=&','view&').replace(/view=($|#)/,'view$1'));
   paint();if(!v&&wasTmp)persist();show();msg('')}
 
 /* ---------- XKOS: concept associations tab (read-only, in the viewer and in the editor) ---------- */
@@ -770,6 +836,8 @@ document.addEventListener('click',async e=>{
   const cg=e.target.closest('[data-corr]');if(cg){e.preventDefault();if(leave('c'+cg.dataset.corr))corrView(cg.dataset.corr);return}
   const it=e.target.closest('.it');if(it){openC(it.dataset.u);return}
   const go=e.target.closest('[data-go]');if(go){e.preventDefault();openC(go.dataset.go);return}
+  const cs=e.target.closest('[data-cls]');if(cs){if(!clBusy){clSrc=cs.dataset.cls;clForm();$('clQ').focus();msg('')}return}
+  const cb=e.target.closest('[data-cl]');if(cb){clRun(()=>clLoad(cb.dataset.cl));return}
   const t=e.target;
   if(t.matches('[data-rm]')){t.closest('.row').remove();touch();return}
   if(xkosClick(t))return;
@@ -784,7 +852,7 @@ document.addEventListener('click',async e=>{
     case 'bEdit':setMode(false);break;
     case 'bPaste':pasteView();break;
     case 'bPasteLoad':try{load($('pasteT').value,'pasted.ttl')}catch(err){msg('Turtle error: '+err.message,true)}break;
-    case 'bExample':try{const r=await fetch('examples/authoritative_domains.ttl');load(await r.text(),'authoritative_domains.ttl')}catch(err){msg('The example could not be loaded.',true)}break;
+    case 'bExample':try{const r=await fetch('examples/authoritative_domains.ttl');load(await r.text(),'authoritative_domains.ttl',true)}catch(err){msg('The example could not be loaded.',true)}break;
     case 'bAdd':if(!st.size){msg('Open a vocabulary first.',true);break}addView();break;
     case 'bCreate':createC();break;
     case 'bSchemes':schemesView();break;
@@ -796,7 +864,7 @@ document.addEventListener('click',async e=>{
     case 'bCSave':saveCorr();break;
     case 'bCDel':delCorr();break;
     case 'bShXkos':try{if($('shT').value.includes('urn:shapes:xkos#')){msg('The XKOS shapes are already there.');break}const x=await fetch('shapes/xkos-shapes.ttl').then(r=>{if(!r.ok)throw 0;return r.text()});$('shT').value+='\n\n'+x;shapes=$('shT').value;persist();msg('XKOS shapes added.')}catch(err){msg('The XKOS shapes could not be loaded.',true)}break;
-    case 'bExampleX':try{const r=await fetch('examples/xkos_example.ttl');if(!r.ok)throw 0;load(await r.text(),'xkos_example.ttl')}catch(err){msg('The example could not be loaded.',true)}break;
+    case 'bExampleX':try{const r=await fetch('examples/xkos_example.ttl');if(!r.ok)throw 0;load(await r.text(),'xkos_example.ttl',true)}catch(err){msg('The example could not be loaded.',true)}break;
     case 'bSSave':saveSchemes();break;
     case 'bSNew':newScheme();break;
     case 'bShacl':shaclView();break;
@@ -812,6 +880,7 @@ document.addEventListener('click',async e=>{
     case 'bDel':delC();break;
   }
 });
+document.addEventListener('submit',e=>{if(e.target.id==='clForm'){e.preventDefault();clRun(clSearch)}});
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='file'&&t.files[0]){try{load(await t.files[0].text(),t.files[0].name)}catch(err){msg('Turtle error: '+err.message,true)}}
@@ -831,8 +900,11 @@ addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
   // ?view&file=examples/xkos_example.ttl opens a file in the viewer, without touching the saved vocabulary
   const file=new URLSearchParams(location.search).get('file');
   if(ro&&file){home(true);msg('Loading '+file+'…');try{const u=new URL(file,location.href);if(!/^https?:$/.test(u.protocol))throw new Error('not a web address');const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);load(await r.text(),decodeURIComponent(u.pathname.split('/').pop())||'vocabulary.ttl')}catch(e){msg('The file could not be opened: '+e.message+'. The site that holds it must allow access from other sites (CORS).',true)}return}
+  // ?view&codelist=AGRAREA opens a Eurostat code list in the viewer; ?view&scheme=<URI> a classification of Cellar
+  const ps=new URLSearchParams(location.search),list=ps.get('codelist')?.trim().toUpperCase()||ps.get('scheme')?.trim();
+  if(ro&&list&&window.ESTAT&&window.CELLAR){clSrc=ps.get('codelist')?'estat':'cellar';home(true);await clRun(()=>clLoad(list));return}
   try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s?.ttl){load(s.ttl,s.name);tmp=false;shapes=s.shapes||'';msg(`Restored ${s.name} from this browser.`)}}catch(e){}
-  if(!st.size){home(true);try{const r=await fetch('examples/authoritative_domains.ttl');if(r.ok){load(await r.text(),'authoritative_domains.ttl');msg('Example loaded: the Eurostat authoritative domains. Open your own file with Open.')}}catch(e){}}
+  if(!st.size){home(true);try{const r=await fetch('examples/authoritative_domains.ttl');if(r.ok){load(await r.text(),'authoritative_domains.ttl',true);msg('Example loaded: the Eurostat authoritative domains. Open your own file with Open.')}}catch(e){}}
   try{downloads=await window.claude?.use?.('downloads')}catch(e){downloads=null}
 })();
 }
