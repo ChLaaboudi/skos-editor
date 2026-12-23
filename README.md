@@ -26,6 +26,7 @@ Press **View** for a read-only display of the vocabulary: overview of the scheme
   - levels (xkos:ClassificationLevel): create them from the hierarchy, order, describe, assign members. xkos:levels is written as an ordered rdf:List; xkos:depth and xkos:numberOfLevels follow the order
   - level checks: codes against xkos:notationPattern, concepts in no level or in several, parent not in the level just above, depth and number of levels
   - correspondences (xkos:Correspondence) and their associations, with one or more source and target concepts, entered as codes or URIs
+  - Concept associations tab, in the editor and the viewer: every xkos:ConceptAssociation with its source, target and correspondence, with search, a filter by correspondence and a page for each association
   - relations: specializes, generalizes, isPartOf, hasPart, causal, sequential and temporal relations, disjoint. Inverses are kept only for the pairs declared as owl:inverseOf in the ontology
   - scheme properties (covers, follows, supersedes, variant, belongsTo...) under Schemes, with suggestions
 - Add and delete concepts, edit concept schemes and prefixes.
