@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SKOS editor</title>
-<meta name="claude:search" content="A standalone SKOS vocabulary editor that runs in the browser. Open or paste any SKOS Turtle file, browse concepts as a list or tree, edit labels, notes, notations, identifiers, hierarchy, mappings and other properties, validate with SHACL shapes, and export Turtle. Similar to a lightweight VocBench or Skosmos editor, with no server.">
+<meta name="claude:search" content="A standalone SKOS and XKOS vocabulary editor that runs in the browser. Open or paste any SKOS Turtle file, browse concepts as a list or tree, edit labels, notes, notations, identifiers, hierarchy, mappings and other properties, validate with SHACL shapes, and export Turtle. Similar to a lightweight VocBench or Skosmos editor, with no server.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -52,6 +52,8 @@ header h1{font-size:clamp(28px,4vw,40px);color:#0a1a2c}
       <button id="bOpen" class="pri">Open</button>
       <button id="bAdd">Add concept</button>
       <button id="bSchemes">Schemes</button>
+      <button id="bLevels">Levels</button>
+      <button id="bCorrs">Correspondences</button>
       <button id="bShacl">SHACL</button>
       <button id="bUndo" disabled>Undo</button>
       <button id="bExport" class="acc">Export Turtle</button>
@@ -93,12 +95,18 @@ main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr)}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:10px 14px 14px;margin:16px 0 0}
 legend{font-family:Outfit,sans-serif;font-weight:600;font-size:18px;padding:0 6px}
 .row{display:grid;gap:8px;margin-top:8px;align-items:start}
-.r-lang{grid-template-columns:minmax(0,170px) minmax(0,70px) minmax(0,1fr) 44px}
+.r-lang{grid-template-columns:minmax(0,265px) minmax(0,70px) minmax(0,1fr) 44px}
 .r-not{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}
 .r-id{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,140px) 44px}
-.r-rel{grid-template-columns:minmax(0,150px) minmax(0,1fr) 44px}
+.r-rel{grid-template-columns:minmax(0,265px) minmax(0,1fr) 44px}
+.r-tx{grid-template-columns:minmax(0,70px) minmax(0,1fr) 44px}
+.r-as{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;border-top:1px solid var(--line);padding-top:8px}
+.nt,.lv{border:1px solid var(--line);border-radius:8px;padding:8px 10px 10px;margin-top:10px}
+.lvh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.lvh h3{font-size:18px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px;margin-top:8px}
 .r-raw{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}
-@media(max-width:600px){.r-lang,.r-id{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.r-lang>:nth-child(3),.r-id>:nth-child(3){grid-column:1/3}}
+@media(max-width:600px){.r-rel{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.r-lang,.r-id{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.r-lang>:nth-child(3),.r-id>:nth-child(3){grid-column:1/3}}
 .row button{padding:0}
 .add{margin-top:10px}
 .hint{font-size:14px;color:var(--mute);margin:2px 0 0}
@@ -122,11 +130,19 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const msg=(t,bad)=>{const m=$('msg');m.textContent=t||'';m.style.color=bad?'var(--bad)':''};
 if(!window.SKOSKIT){msg('The editor library (skoskit.min.js) did not load. Keep it next to index.html.',true);throw new Error('no kit')}
 const {Parser,Writer,Store,DataFactory:F}=SKOSKIT.N3;
-const NS={skos:'http://www.w3.org/2004/02/skos/core#',rdf:'http://www.w3.org/1999/02/22-rdf-syntax-ns#',rdfs:'http://www.w3.org/2000/01/rdf-schema#',owl:'http://www.w3.org/2002/07/owl#',xsd:'http://www.w3.org/2001/XMLSchema#',dct:'http://purl.org/dc/terms/',dc:'http://purl.org/dc/elements/1.1/',adms:'http://www.w3.org/ns/adms#',sh:'http://www.w3.org/ns/shacl#'};
+const NS={skos:'http://www.w3.org/2004/02/skos/core#',rdf:'http://www.w3.org/1999/02/22-rdf-syntax-ns#',rdfs:'http://www.w3.org/2000/01/rdf-schema#',owl:'http://www.w3.org/2002/07/owl#',xsd:'http://www.w3.org/2001/XMLSchema#',dct:'http://purl.org/dc/terms/',dc:'http://purl.org/dc/elements/1.1/',adms:'http://www.w3.org/ns/adms#',sh:'http://www.w3.org/ns/shacl#',xkos:'http://rdf-vocabulary.ddialliance.org/xkos#'};
 const I=(p,l)=>F.namedNode(NS[p]+l);
 const TYPE=I('rdf','type'),CONCEPT=I('skos','Concept'),SCHEME=I('skos','ConceptScheme');
-const LANGP=['prefLabel','altLabel','hiddenLabel','definition','scopeNote','note','example','editorialNote','changeNote','historyNote'].map(x=>NS.skos+x);
-const RELP=['broader','narrower','related','broadMatch','narrowMatch','exactMatch','closeMatch','relatedMatch'].map(x=>NS.skos+x);
+const LANGP=['prefLabel','altLabel','hiddenLabel','definition','scopeNote','note','example','editorialNote','changeNote','historyNote'].map(x=>NS.skos+x).concat(['inclusionNote','coreContentNote','additionalContentNote','exclusionNote','caseLaw'].map(x=>NS.xkos+x));
+const NOTEP=LANGP.slice(3);
+const RELP=['broader','narrower','related','broadMatch','narrowMatch','exactMatch','closeMatch','relatedMatch'].map(x=>NS.skos+x).concat(['specializes','generalizes','isPartOf','hasPart','causal','causes','causedBy','sequential','precedes','succeeds','previous','next','temporal','before','after','disjoint'].map(x=>NS.xkos+x));
+// xkos:specializes and xkos:isPartOf are sub-properties of skos:broader; their inverses of skos:narrower
+const UPP=[I('skos','broader'),I('xkos','specializes'),I('xkos','isPartOf')],DOWNP=[I('skos','narrower'),I('xkos','generalizes'),I('xkos','hasPart')];
+// only the inverses declared in SKOS and XKOS
+const INV={broader:'narrower',narrower:'broader',related:'related','xkos:specializes':'xkos:generalizes','xkos:generalizes':'xkos:specializes','xkos:isPartOf':'xkos:hasPart','xkos:hasPart':'xkos:isPartOf'};
+const LEVEL=I('xkos','ClassificationLevel'),CORR=I('xkos','Correspondence'),ASSOC=I('xkos','ConceptAssociation'),XNOTE=I('xkos','ExplanatoryNote');
+const NIL=I('rdf','nil'),FIRST=I('rdf','first'),REST=I('rdf','rest'),MEMBER=I('skos','member');
+const XPROPS=['belongsTo','follows','supersedes','variant','covers','coversExhaustively','coversMutuallyExclusively','numberOfLevels','levels','depth','notationPattern','organizedBy','compares','madeOf','sourceConcept','targetConcept','classifiedUnder','plainText','maxLength'].map(x=>NS.xkos+x);
 const MANAGED=new Set([...LANGP,...RELP,NS.skos+'notation',NS.skos+'inScheme',NS.skos+'topConceptOf',NS.adms+'identifier',NS.owl+'deprecated',NS.rdf+'type']);
 const LS='skos-editor-v1';
 
@@ -159,9 +175,10 @@ function load(text,nm){
   langs();refresh();home();persist();msg(`Loaded ${name}: ${s.size} triples.`);
 }
 let saveT=null;
-function persist(){clearTimeout(saveT);saveT=setTimeout(async()=>{try{localStorage.setItem(LS,JSON.stringify({ttl:await snapshotTtl(),name,shapes}))}catch(e){}},400)}
+function needPrefix(){if(prefixes.xkos||Object.values(prefixes).includes(NS.xkos))return;const n=x=>st.countQuads(null,F.namedNode(x),null,null);if([LEVEL,CORR,ASSOC,XNOTE].some(c=>st.countQuads(null,TYPE,c,null))||[...XPROPS,...LANGP,...RELP].some(x=>x.startsWith(NS.xkos)&&n(x)))prefixes.xkos=NS.xkos}
+function persist(){needPrefix();clearTimeout(saveT);saveT=setTimeout(async()=>{try{localStorage.setItem(LS,JSON.stringify({ttl:await snapshotTtl(),name,shapes}))}catch(e){}},400)}
 async function pushUndo(){try{undo.push(await snapshotTtl());if(undo.length>30)undo.shift();$('bUndo').disabled=false}catch(e){}}
-function doUndo(){const t=undo.pop();if(!t)return;const keep=sel;const nm=name;const s=new Store();s.addQuads(new Parser().parse(t));st=s;name=nm;sel=keep&&st.countQuads(F.namedNode(keep),null,null,null)?keep:null;$('bUndo').disabled=!undo.length;refresh();sel?openC(sel,true):home();persist();msg('Last change undone.')}
+function doUndo(){const t=undo.pop();if(!t)return;const keep=sel;const nm=name;const s=new Store();s.addQuads(new Parser().parse(t));st=s;name=nm;dirty=false;const was=pane;sel=keep&&st.countQuads(F.namedNode(keep),null,null,null)?keep:null;$('bUndo').disabled=!undo.length;refresh();was==='levels'?levelsView():was==='corr'||was==='corrs'?(curCorr&&st.countQuads(F.namedNode(curCorr),null,null,null)?corrView(curCorr):corrsView()):sel?openC(sel,true):home();persist();msg('Last change undone.')}
 
 /* ---------- list ---------- */
 function langs(){const set=new Set();all(null,I('skos','prefLabel')).forEach(q=>q.object.language&&set.add(q.object.language));const cur=$('lang').value;$('lang').innerHTML=[...set].sort().map(l=>`<option ${l===cur?'selected':''}>${esc(l)}</option>`).join('')||'<option>en</option>';if(!set.has(cur)&&set.has('en'))$('lang').value='en'}
@@ -174,7 +191,7 @@ function refresh(){
   let html='';const cs=concepts();
   if(tree){
     const kids=new Map(),hasParent=new Set();
-    for(const c of cs){for(const b of objs(c,I('skos','broader')))add(b.value,c);for(const n of objs(c,I('skos','narrower')))add(c.value,n)}
+    for(const c of cs){for(const p of UPP)for(const b of objs(c,p))add(b.value,c);for(const p of DOWNP)for(const n of objs(c,p))add(c.value,n)}
     function add(p,c){if(!kids.has(p))kids.set(p,new Map());kids.get(p).set(c.value,c);hasParent.add(c.value)}
     const sort=a=>a.sort((x,y)=>(notation(x)||label(x,lang)).localeCompare(notation(y)||label(y,lang),undefined,{numeric:true}));
     const seen=new Set();const walk=(t,d)=>{if(seen.has(t.value)||d>12)return;seen.add(t.value);html+=item(t,d);sort([...(kids.get(t.value)?.values()||[])]).forEach(k=>walk(k,d+1))};
@@ -193,15 +210,19 @@ function home(){
   pane='home';
   $('pane').innerHTML=`<div class="empty"><h2>${st.size?'Pick a concept to edit':'Open a SKOS vocabulary'}</h2>
   <p class="mute">Open a Turtle (.ttl) file or paste Turtle. The vocabulary stays in this browser: nothing is sent to a server. Edit concepts, validate them with SHACL shapes, then export the result as Turtle.</p>
-  <div class="tools" style="margin-top:14px"><label class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;margin:0">Choose a .ttl file<input id="file" type="file" accept=".ttl,.txt,text/turtle" hidden></label><button id="bPaste">Paste Turtle</button><button id="bExample">Load the example</button></div>
-  <p class="hint" style="margin-top:10px">The example is the Eurostat authoritative domains code list (288 concepts).</p></div>`;
+  <div class="tools" style="margin-top:14px"><label class="pri" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;margin:0">Choose a .ttl file<input id="file" type="file" accept=".ttl,.txt,text/turtle" hidden></label><button id="bPaste">Paste Turtle</button><button id="bExample">Load the SKOS example</button><button id="bExampleX">Load the XKOS example</button></div>
+  <p class="hint" style="margin-top:10px">The SKOS example is the Eurostat authoritative domains code list (288 concepts). The XKOS example is a small fictitious classification in two versions, with levels, explanatory notes and a correspondence.</p></div>`;
 }
 function pasteView(){pane='paste';$('pane').innerHTML=`<h2>Paste Turtle</h2><textarea id="pasteT" class="mono" style="min-height:50vh" placeholder="@prefix skos: <http://www.w3.org/2004/02/skos/core#> ."></textarea><div class="bar"><button id="bPasteLoad" class="pri">Load</button><button id="bHome">Cancel</button></div>`}
 
 /* ---------- concept editor ---------- */
-const lp=u=>u.replace(NS.skos,'');
+const lp=u=>u.startsWith(NS.xkos)?'xkos:'+u.slice(NS.xkos.length):u.replace(NS.skos,'');
+const pn=v=>v.startsWith('xkos:')?I('xkos',v.slice(5)):I('skos',v);
+const isAbs=u=>/^[a-z][a-z0-9+.-]*:[^\s<>"]+$/i.test(u);
+const UNS='Unsaved changes. Save first, or press again to discard them.';
+function leave(k){if(dirty&&pendingU!==k){pendingU=k;msg(UNS,true);return false}pendingU=null;dirty=false;return true}
 function openC(u,force){
-  if(dirty&&!force&&u!==sel){if(pendingU!==u){pendingU=u;msg('Unsaved changes. Save or Revert, or click again to discard them.',true);return}}
+  if(dirty&&!force&&(u!==sel||pane!=='concept')){if(pendingU!==u){pendingU=u;msg('Unsaved changes. Save or Revert, or click again to discard them.',true);return}}
   pendingU=null;sel=u;dirty=false;pane='concept';renderC();refresh();msg('');
   if(innerWidth<=760)$('pane').scrollIntoView({block:'start'});
 }
@@ -210,7 +231,9 @@ function renderC(){
   const t=F.namedNode(sel),lang=$('lang').value;
   const cs=concepts().filter(c=>c.value!==sel).sort((a,b)=>(notation(a)||label(a,lang)).localeCompare(notation(b)||label(b,lang),undefined,{numeric:true}));
   const opt=v=>`<option value="">(choose)</option>`+cs.map(c=>`<option value="${esc(c.value)}" ${c.value===v?'selected':''}>${esc((notation(c)||local(c.value))+' – '+label(c,lang))}</option>`).join('');
-  const langRows=all(t).filter(q=>LANGP.includes(q.predicate.value)).map(q=>rowLang(lp(q.predicate.value),q.object.language,q.object.value)).join('');
+  const langRows=all(t).filter(q=>LANGP.includes(q.predicate.value)&&q.object.termType==='Literal').map(q=>rowLang(lp(q.predicate.value),q.object.language,q.object.value,litDt(q.object))).join('');
+  const noteRows=all(t).filter(q=>LANGP.includes(q.predicate.value)&&q.object.termType!=='Literal').map(q=>noteBox(lp(q.predicate.value),q.object)).join('');
+  const lvls=allLevels();
   const notRows=objs(t,I('skos','notation')).map(o=>rowNot(o.value,o.datatype?.value===NS.xsd+'string'?'':curie(o.datatype.value))).join('');
   const idRows=objs(t,I('adms','identifier')).map(b=>{const n=objs(b,I('skos','notation'))[0];const a=objs(b,I('adms','schemaAgency'))[0];return rowId(n?.value||'',n&&n.datatype&&n.datatype.value!==NS.xsd+'string'?curie(n.datatype.value):'',a?.value||'')}).join('');
   const relRows=all(t).filter(q=>RELP.includes(q.predicate.value)).map(q=>rowRel(lp(q.predicate.value),q.object.value)).join('');
@@ -219,55 +242,71 @@ function renderC(){
   const keptB=all(t).filter(q=>!MANAGED.has(q.predicate.value)&&q.object.termType==='BlankNode').length;
   const types=objs(t,TYPE).filter(o=>!o.equals(CONCEPT)).map(o=>rowRaw('rdf:type',curie(o.value))).join('');
   const depr=objs(t,I('owl','deprecated')).some(o=>o.value==='true'||o.value==='1');
-  const parents=objs(t,I('skos','broader'));
+  const parents=[...new Map(UPP.flatMap(p=>objs(t,p)).map(o=>[o.value,o])).values()];
   $('pane').innerHTML=`
   <h2>${esc(label(t,lang)||local(sel))}</h2>
   <div class="uri">${esc(sel)}</div>
   ${parents.length?`<div class="crumbs">Broader: ${parents.map(p=>`<a href="#" data-go="${esc(p.value)}">${esc(notation(p)||local(p.value))} ${esc(label(p,lang))}</a>`).join(' · ')}</div>`:''}
-  <fieldset><legend>Labels and notes</legend><div id="L">${langRows}</div><button type="button" class="add" data-add="L">Add label or note</button></fieldset>
+  <fieldset><legend>Labels and notes</legend><div id="L">${langRows}</div><button type="button" class="add" data-add="L">Add label or note</button><p class="hint">The xkos: notes are the explanatory notes of a classification: inclusionNote, or its two parts coreContentNote (includes) and additionalContentNote (includes also), then exclusionNote and caseLaw.</p></fieldset>
+  <fieldset><legend>Notes as resources (xkos:ExplanatoryNote)</legend><div id="NT">${noteRows}</div><button type="button" class="add" data-add="NT">Add note resource</button><p class="hint">For notes that are separate resources with xkos:plainText. Leave the URI empty to create a blank node.</p></fieldset>
   <fieldset><legend>Notations (skos:notation)</legend><div id="N">${notRows}</div><button type="button" class="add" data-add="N">Add notation</button><p class="hint">Datatype is optional, as a prefixed name (dt:EDAMIS) or &lt;IRI&gt;.</p></fieldset>
   <fieldset><legend>Identifiers (adms:identifier)</legend><div id="ID">${idRows}</div><button type="button" class="add" data-add="ID">Add identifier</button><p class="hint">Value, datatype of the value, and schema agency.</p></fieldset>
   <fieldset><legend>Relations and mappings</legend><div id="R">${relRows}</div><button type="button" class="add" data-add="R">Add relation</button>
-    <label class="chk"><input type="checkbox" id="inv" checked> Keep inverses (broader ↔ narrower, related ↔ related)</label></fieldset>
+    <label class="chk"><input type="checkbox" id="inv" checked> Keep inverses (broader ↔ narrower, related ↔ related, xkos:specializes ↔ xkos:generalizes, xkos:isPartOf ↔ xkos:hasPart)</label></fieldset>
+  ${lvls.length?`<fieldset><legend>Classification levels</legend>${lvls.map(l=>`<label class="chk"><input type="checkbox" data-lev="${esc(l.t.value)}" ${st.countQuads(l.t,MEMBER,t,null)?'checked':''}> ${esc(levelName(l.t,lang))}${l.s?` <span class="mute">${esc(label(l.s,lang)||curie(l.s.value))}</span>`:''}</label>`).join('')}</fieldset>`:''}
+  ${corrOf(t,lang)}
   <fieldset><legend>Schemes</legend>${schemes().map(s=>`<label class="chk"><input type="checkbox" data-in="${esc(s.value)}" ${inS.has(s.value)?'checked':''}> in ${esc(label(s,lang)||curie(s.value))}</label><label class="chk" style="margin-left:28px"><input type="checkbox" data-top="${esc(s.value)}" ${top.has(s.value)?'checked':''}> top concept</label>`).join('')||'<p class="hint">No concept scheme in this file. Add one under Schemes.</p>'}
     <label class="chk"><input type="checkbox" id="dep" ${depr?'checked':''}> Deprecated (owl:deprecated true)</label></fieldset>
   <fieldset><legend>Other properties</legend><div id="O">${types}${other}</div><button type="button" class="add" data-add="O">Add property</button><p class="hint">Property as prefixed name or &lt;IRI&gt;. Value as &lt;IRI&gt;, prefix:name, "text"@lang or "value"^^xsd:type.${keptB?` ${keptB} value(s) with nested structure are kept as they are.`:''}</p></fieldset>
   <div class="bar"><button id="bSave" class="pri">Save</button><button id="bRevert">Revert</button><button id="bDel">Delete concept</button><span id="ss" class="mute"></span></div>`;
 }
 const del='<button type="button" data-rm aria-label="Remove">×</button>';
-const rowLang=(p='prefLabel',l='en',v='')=>`<div class="row r-lang"><select aria-label="Property">${LANGP.map(x=>lp(x)).map(x=>`<option ${x===p?'selected':''}>${x}</option>`).join('')}</select><input aria-label="Language" value="${esc(l||'')}"><textarea aria-label="Text" rows="1" style="min-height:44px">${esc(v)}</textarea>${del}</div>`;
+const litDt=o=>!o.language&&o.datatype&&o.datatype.value!==NS.xsd+'string'?o.datatype.value:'';
+const mkLit=(v,l,dt)=>l?F.literal(v,l):dt?F.literal(v,F.namedNode(dt)):F.literal(v);
+const rowTx=(l='en',v='',dt='')=>`<div class="row r-tx" data-dt="${esc(dt)}"><input aria-label="Language" value="${esc(l)}"><textarea aria-label="Plain text" rows="1" style="min-height:44px">${esc(v)}</textarea>${del}</div>`;
+function noteBox(p='xkos:inclusionNote',o=null){
+  const tx=o?objs(o,I('xkos','plainText')).map(x=>rowTx(x.language||'',x.value,litDt(x))).join(''):rowTx($('lang').value,'');
+  const kept=o?all(o).filter(q=>!q.predicate.equals(TYPE)&&q.predicate.value!==NS.xkos+'plainText').map(q=>`<div class="mono" style="overflow-wrap:anywhere">${esc(curie(q.predicate.value)+' '+termText(q.object).slice(0,200))}</div>`).join(''):'';
+  return `<div class="nt" ${o?`data-n="${esc(o.value)}" data-b="${o.termType==='BlankNode'?1:''}"`:''}><div class="row r-rel"><select aria-label="Note property">${NOTEP.map(lp).map(x=>`<option ${x===p?'selected':''}>${x}</option>`).join('')}</select><input aria-label="Note URI" class="mono" placeholder="note URI (optional)" value="${esc(o?(o.termType==='BlankNode'?'(blank node)':o.value):'')}" ${o?'readonly':''}><button type="button" data-rmbox=".nt" aria-label="Remove note">×</button></div><div class="TX">${tx}</div><button type="button" class="add" data-addtx>Add plain text</button>${kept?`<div class="hint">Kept as is:${kept}</div>`:''}</div>`}
+const rowLang=(p='prefLabel',l='en',v='',dt='')=>`<div class="row r-lang" data-dt="${esc(dt)}"><select aria-label="Property">${LANGP.map(x=>lp(x)).map(x=>`<option ${x===p?'selected':''}>${x}</option>`).join('')}</select><input aria-label="Language" value="${esc(l||'')}"><textarea aria-label="Text" rows="1" style="min-height:44px">${esc(v)}</textarea>${del}</div>`;
 const rowNot=(v='',d='')=>`<div class="row r-not"><input aria-label="Notation" value="${esc(v)}"><input aria-label="Datatype" value="${esc(d)}" class="mono">${del}</div>`;
 const rowId=(v='',d='',a='')=>`<div class="row r-id"><input aria-label="Identifier value" value="${esc(v)}"><input aria-label="Datatype" value="${esc(d)}" class="mono"><input aria-label="Schema agency" value="${esc(a)}">${del}</div>`;
 const rowRel=(p='broader',v='')=>{const lang=$('lang').value;const cs=concepts().filter(c=>c.value!==sel);const known=cs.some(c=>c.value===v);
   return `<div class="row r-rel"><select aria-label="Relation">${RELP.map(x=>lp(x)).map(x=>`<option ${x===p?'selected':''}>${x}</option>`).join('')}</select><input aria-label="Target concept" list="clist" value="${esc(v)}" placeholder="concept URI or notation" class="mono">${del}</div>`};
-const rowRaw=(p='',v='')=>`<div class="row r-raw"><input aria-label="Property" value="${esc(p)}" class="mono"><input aria-label="Value" value="${esc(v)}" class="mono">${del}</div>`;
+const rowRaw=(p='',v='')=>`<div class="row r-raw"><input aria-label="Property" list="plist" value="${esc(p)}" class="mono"><input aria-label="Value" value="${esc(v)}" class="mono">${del}</div>`;
 function clist(){let d=$('clist');if(!d){d=document.createElement('datalist');d.id='clist';document.body.appendChild(d)}const lang=$('lang').value;d.innerHTML=concepts().map(c=>`<option value="${esc(c.value)}">${esc((notation(c)||'')+' '+label(c,lang))}</option>`).join('')}
 
-function resolveConcept(v){v=v.trim();if(!v)return null;const cs=concepts();const byN=cs.find(c=>notation(c)===v);if(byN)return byN.value;return expand(v)}
+// a file can hold several schemes with the same codes: hierarchy looks first in the same scheme, mappings in the others
+function resolveConcept(v,p=''){v=v.trim();if(!v)return null;const m=concepts().filter(c=>notation(c)===v);if(!m.length)return expand(v);if(m.length===1)return m[0].value;
+  const mine=new Set(objs(F.namedNode(sel),I('skos','inScheme')).map(o=>o.value));const same=c=>objs(c,I('skos','inScheme')).some(o=>mine.has(o.value));
+  const c=m.filter(x=>/Match$/.test(p)?!same(x):same(x));if(c.length===1)return c[0].value;throw new Error('Code '+v+' is used by '+m.length+' concepts: give the URI')}
 async function saveC(){
   const t=F.namedNode(sel);const add=[];const errs=[];
-  document.querySelectorAll('#L .row').forEach(r=>{const[p,l,v]=r.querySelectorAll('select,input,textarea');if(!v.value.trim())return;if(l.value&&!/^[A-Za-z]+(-[A-Za-z0-9]+)*$/.test(l.value))errs.push('Bad language tag '+l.value);add.push([t,I('skos',p.value),l.value.trim()?F.literal(v.value,l.value.trim()):F.literal(v.value)])});
+  document.querySelectorAll('#L .row').forEach(r=>{const[p,l,v]=r.querySelectorAll('select,input,textarea');if(!v.value.trim())return;if(l.value&&!/^[A-Za-z]+(-[A-Za-z0-9]+)*$/.test(l.value))errs.push('Bad language tag '+l.value);add.push([t,pn(p.value),mkLit(v.value,l.value.trim(),r.dataset.dt)])});
   document.querySelectorAll('#N .row').forEach(r=>{const[v,d]=r.querySelectorAll('input');if(!v.value.trim())return;add.push([t,I('skos','notation'),d.value.trim()?F.literal(v.value.trim(),F.namedNode(expand(d.value))):F.literal(v.value.trim())])});
+  const notes=readNotes(errs);
   const ids=[];document.querySelectorAll('#ID .row').forEach(r=>{const[v,d,a]=r.querySelectorAll('input');if(!v.value.trim())return;ids.push([v.value.trim(),d.value.trim(),a.value.trim()])});
-  const rels=[];document.querySelectorAll('#R .row').forEach(r=>{const p=r.querySelector('select').value,v=resolveConcept(r.querySelector('input').value);if(v)rels.push([p,v])});
+  const rels=[];document.querySelectorAll('#R .row').forEach(r=>{const p=r.querySelector('select').value,x=r.querySelector('input').value;try{const v=resolveConcept(x,p);if(!v)return;if(!isAbs(v))throw new Error('Unknown concept '+x);rels.push([p,v])}catch(e){errs.push(e.message)}});
   const raw=[];document.querySelectorAll('#O .row').forEach(r=>{const[p,v]=r.querySelectorAll('input');if(!p.value.trim()&&!v.value.trim())return;try{const o=parseTerm(v.value);const pu=expand(p.value);if(!/^[a-z][a-z0-9+.-]*:/i.test(pu))throw new Error('Unknown property '+p.value);if(o)raw.push([t,F.namedNode(pu),o])}catch(e){errs.push(e.message)}});
   if(errs.length){msg(errs.join('; '),true);return}
   await pushUndo();
   const inv=$('inv').checked;
+  const oldNotes=all(t).filter(q=>LANGP.includes(q.predicate.value)&&q.object.termType!=='Literal').map(q=>q.object);
   const oldRel=all(t).filter(q=>RELP.includes(q.predicate.value)).map(q=>[lp(q.predicate.value),q.object.value]);
   // remove managed and raw triples (keep nested blank-node values of unmanaged properties)
   for(const q of all(t)){if(q.predicate.value===NS.adms+'identifier'&&q.object.termType==='BlankNode')st.removeQuads(all(q.object));if(MANAGED.has(q.predicate.value)||q.object.termType!=='BlankNode')st.removeQuad(q)}
-  st.addQuad(t,TYPE,CONCEPT);
+  st.addQuad(t,TYPE,CONCEPT);saveNotes(t,notes,oldNotes);
+  document.querySelectorAll('[data-lev]').forEach(c=>{const l=F.namedNode(c.dataset.lev);c.checked?st.addQuad(l,MEMBER,t):st.removeQuad(l,MEMBER,t)});
   add.forEach(a=>st.addQuad(...a));raw.forEach(a=>st.addQuad(...a));
   ids.forEach(([v,d,a])=>{const b=F.blankNode();st.addQuad(t,I('adms','identifier'),b);st.addQuad(b,TYPE,I('adms','Identifier'));st.addQuad(b,I('skos','notation'),d?F.literal(v,F.namedNode(expand(d))):F.literal(v));if(a)st.addQuad(b,I('adms','schemaAgency'),F.literal(a))});
-  rels.forEach(([p,v])=>st.addQuad(t,I('skos',p),F.namedNode(v)));
+  rels.forEach(([p,v])=>st.addQuad(t,pn(p),F.namedNode(v)));
   document.querySelectorAll('[data-in]').forEach(c=>c.checked&&st.addQuad(t,I('skos','inScheme'),F.namedNode(c.dataset.in)));
   document.querySelectorAll('[data-top]').forEach(c=>{const s=F.namedNode(c.dataset.top);st.removeQuad(s,I('skos','hasTopConcept'),t);if(c.checked){st.addQuad(t,I('skos','topConceptOf'),s);if(st.countQuads(s,I('skos','hasTopConcept'),null,null))st.addQuad(s,I('skos','hasTopConcept'),t)}});
   if($('dep').checked)st.addQuad(t,I('owl','deprecated'),F.literal('true',I('xsd','boolean')));
-  if(inv){const INV={broader:'narrower',narrower:'broader',related:'related'};
+  if(inv){
     const key=([p,v])=>p+' '+v;const nowS=new Set(rels.map(key));
-    oldRel.filter(r=>INV[r[0]]&&!nowS.has(key(r))).forEach(([p,v])=>st.removeQuad(F.namedNode(v),I('skos',INV[p]),t));
-    rels.filter(r=>INV[r[0]]).forEach(([p,v])=>{if(st.countQuads(F.namedNode(v),TYPE,CONCEPT,null))st.addQuad(F.namedNode(v),I('skos',INV[p]),t)});}
+    oldRel.filter(r=>INV[r[0]]&&!nowS.has(key(r))).forEach(([p,v])=>st.removeQuad(F.namedNode(v),pn(INV[p]),t));
+    rels.filter(r=>INV[r[0]]).forEach(([p,v])=>{if(st.countQuads(F.namedNode(v),TYPE,CONCEPT,null))st.addQuad(F.namedNode(v),pn(INV[p]),t)});}
   dirty=false;persist();langs();refresh();renderC();msg('Saved '+(notation(t)||local(sel))+'.');
 }
 async function delC(){
@@ -316,12 +355,206 @@ async function saveSchemes(){
 }
 async function newScheme(){const u=expand($('sNew').value);if(!/^[a-z][a-z0-9+.-]*:\S+$/i.test(u)){msg('Give a scheme URI.',true);return}await pushUndo();const t=F.namedNode(u);st.addQuad(t,TYPE,SCHEME);if($('sLab').value.trim())st.addQuad(t,I('skos','prefLabel'),F.literal($('sLab').value.trim(),'en'));persist();refresh();schemesView();msg('Scheme added.')}
 
+/* ---------- XKOS: shared ---------- */
+const EDITP=new Set(['concept','levels','corr']);
+const NAV=new Set(['bOpen','bHome','bAdd','bSchemes','bLevels','bCorrs','bShacl','bExport']);
+function touch(t){if(!EDITP.has(pane)||t?.dataset?.nodirty!==undefined)return;dirty=true;if($('ss'))$('ss').textContent='Unsaved changes'}
+{const d=document.createElement('datalist');d.id='plist';d.innerHTML=XPROPS.map(x=>`<option value="${lp(x)}">`).join('');document.body.appendChild(d)}
+const posInt=n=>F.literal(String(n),I('xsd','positiveInteger'));
+const byCode=lang=>(a,b)=>(notation(a)||label(a,lang)).localeCompare(notation(b)||label(b,lang),undefined,{numeric:true});
+const inSchemeC=s=>{const m=new Map();[...st.getSubjects(I('skos','inScheme'),s,null),...st.getSubjects(I('skos','topConceptOf'),s,null),...objs(s,I('skos','hasTopConcept'))].forEach(c=>{if(st.countQuads(c,TYPE,CONCEPT,null))m.set(c.value,c)});return [...m.values()]};
+const parentsOf=c=>[...new Map([...UPP.flatMap(p=>objs(c,p)),...DOWNP.flatMap(p=>st.getSubjects(p,c,null))].map(o=>[o.value,o])).values()];
+const nsOf=u=>(u.match(/^(.*[#/])[^#/]*$/)||[,u+'/'])[1];
+
+/* ---------- XKOS: note resources ---------- */
+function readNotes(errs){return [...document.querySelectorAll('#NT .nt')].map(b=>{
+  const p=b.querySelector('select').value,isNew=b.dataset.n===undefined;let n;
+  if(!isNew)n=b.dataset.b?F.blankNode(b.dataset.n):F.namedNode(b.dataset.n);
+  const tx=[...b.querySelectorAll('.TX .row')].map(r=>[r.querySelector('textarea').value,r.querySelector('input').value.trim(),r.dataset.dt]).filter(x=>x[0].trim());
+  tx.forEach(x=>{if(x[1]&&!/^[A-Za-z]+(-[A-Za-z0-9]+)*$/.test(x[1]))errs.push('Bad language tag '+x[1])});
+  if(isNew){const u=b.querySelector('.r-rel input').value.trim();if(!u&&!tx.length)return null;if(u){const x=expand(u);if(!isAbs(x)){errs.push('Bad note URI '+u);return null}n=F.namedNode(x)}else n=F.blankNode()}
+  return {p,n,tx,isNew}}).filter(Boolean)}
+function saveNotes(t,notes,old){
+  notes.forEach(({p,n,tx,isNew})=>{st.addQuad(t,pn(p),n);const P=I('xkos','plainText');if(!isNew)st.removeQuads(all(n,P));tx.forEach(([v,l,dt])=>st.addQuad(n,P,mkLit(v,l,dt)));if(isNew||tx.length)st.addQuad(n,TYPE,XNOTE)});
+  // a removed explanatory note goes away when nothing else points to it
+  old.filter(o=>!notes.some(x=>x.n.equals(o))&&!st.countQuads(null,null,o,null)&&(o.termType==='BlankNode'||st.countQuads(o,TYPE,XNOTE,null))).forEach(o=>st.removeQuads(all(o)));
+}
+
+/* ---------- XKOS: levels ---------- */
+const levelName=(l,lang)=>label(l,lang)||curie(l.value);
+function listItems(o){const r=[],nodes=[],seen=new Set();while(o&&!o.equals(NIL)&&!seen.has(o.value)){seen.add(o.value);nodes.push(o);const f=objs(o,FIRST)[0];if(f)r.push(f);o=objs(o,REST)[0]}return {r,nodes}}
+// xkos:levels has range rdf:List; files that point directly to the levels are read too
+function levelsOf(s){const r=[];let direct=false;for(const o of objs(s,I('xkos','levels'))){if(st.countQuads(o,FIRST,null,null))r.push(...listItems(o).r);else if(!o.equals(NIL)){direct=true;r.push(o)}}
+  const u=[...new Map(r.filter(x=>x.termType==='NamedNode').map(x=>[x.value,x])).values()];const d=l=>+(objs(l,I('xkos','depth'))[0]?.value||99);if(direct)u.sort((a,b)=>d(a)-d(b));return u}
+function allLevels(){const out=[],seen=new Set();for(const s of schemes())for(const l of levelsOf(s))if(!seen.has(l.value)){seen.add(l.value);out.push({t:l,s})}
+  st.getSubjects(TYPE,LEVEL,null).filter(l=>l.termType==='NamedNode'&&!seen.has(l.value)).forEach(l=>out.push({t:l,s:null}));return out}
+function setLevels(s,ls){const P=I('xkos','levels'),N=I('xkos','numberOfLevels');
+  for(const o of objs(s,P))if(o.termType==='BlankNode')listItems(o).nodes.forEach(n=>st.removeQuads(all(n)));
+  st.removeQuads(all(s,P));st.removeQuads(all(s,N));if(!ls.length)return;
+  let head=NIL;for(let i=ls.length-1;i>=0;i--){const b=F.blankNode();st.addQuad(b,FIRST,ls[i]);st.addQuad(b,REST,head);head=b}
+  st.addQuad(s,P,head);st.addQuad(s,N,posInt(ls.length));
+  ls.forEach((l,i)=>{st.addQuad(l,TYPE,LEVEL);st.removeQuads(all(l,I('xkos','depth')));st.addQuad(l,I('xkos','depth'),posInt(i+1))})}
+function depths(s){const cs=inSchemeC(s),inS=new Set(cs.map(c=>c.value)),d=new Map();
+  const up=new Map(cs.map(c=>[c.value,parentsOf(c).filter(p=>inS.has(p.value)).map(p=>p.value)]));
+  let cur=cs.filter(c=>!up.get(c.value).length).map(c=>c.value),n=1;const kids=new Map();up.forEach((ps,c)=>ps.forEach(p=>{if(!kids.has(p))kids.set(p,[]);kids.get(p).push(c)}));
+  while(cur.length){cur=cur.filter(c=>!d.has(c));cur.forEach(c=>d.set(c,n));cur=[...new Set(cur.flatMap(c=>kids.get(c)||[]))];n++}
+  return d}
+function levelBox(l,i){
+  const lang=$('lang').value,mem=objs(l,MEMBER),M=new Set([NS.rdf+'type',NS.skos+'member',NS.xkos+'depth',NS.xkos+'organizedBy',NS.xkos+'notationPattern']);
+  const rows=all(l).filter(q=>LANGP.includes(q.predicate.value)&&q.object.termType==='Literal').map(q=>rowLang(lp(q.predicate.value),q.object.language,q.object.value,litDt(q.object))).join('');
+  const o1=objs(l,I('xkos','organizedBy'))[0],np=objs(l,I('xkos','notationPattern'))[0];
+  const extra=all(l).filter(q=>q.object.termType!=='BlankNode'&&!M.has(q.predicate.value)&&!(LANGP.includes(q.predicate.value)&&q.object.termType==='Literal')).map(q=>rowRaw(curie(q.predicate.value),termText(q.object))).join('');
+  return `<div class="lv" data-l="${esc(l.value)}"><div class="lvh"><h3><span class="dep">${i+1}</span>. ${esc(levelName(l,lang))}</h3><div class="tools"><button type="button" data-mv="-1" aria-label="Move level up">↑</button><button type="button" data-mv="1" aria-label="Move level down">↓</button><button type="button" data-rmbox=".lv" aria-label="Delete level">×</button></div></div>
+  <div class="uri" style="margin:4px 0">${esc(l.value)}</div>
+  <div class="LL">${rows}</div><button type="button" class="add" data-addlab>Add label or note</button>
+  <div class="two"><label>Organized by (concept URI)<input class="mono" data-f="org" value="${esc(o1?termText(o1):'')}"></label><label>Code pattern (regular expression)<input class="mono" data-f="pat" value="${esc(np?np.value:'')}"></label></div>
+  <div class="LO">${extra}</div><button type="button" class="add" data-addraw2>Add property</button>
+  <details><summary style="line-height:44px;cursor:pointer">${mem.length} member concepts</summary><div>${mem.slice().sort(byCode(lang)).slice(0,500).map(c=>`<a href="#" data-go="${esc(c.value)}" style="color:inherit">${esc(notation(c)||local(c.value))}</a>`).join(' · ')}${mem.length>500?' … (first 500)':''}</div></details></div>`}
+function levelsView(){
+  pane='levels';dirty=false;const lang=$('lang').value,orphans=allLevels().filter(x=>!x.s).map(x=>x.t),ss=schemes();
+  $('pane').innerHTML=`<h2>Classification levels</h2><p class="mute">Levels go from the most aggregated to the most detailed. Saving writes xkos:levels as an ordered list, and sets xkos:depth and xkos:numberOfLevels from the order.</p>
+  <div id="res"></div>
+  ${ss.map(s=>{const ls=levelsOf(s);return `<fieldset data-ls="${esc(s.value)}" data-had="${ls.length}"><legend>${esc(label(s,lang)||curie(s.value))}</legend>
+    <div class="LV">${ls.map(levelBox).join('')}</div>
+    ${ls.length?`<button type="button" class="add" data-fill="${esc(s.value)}">Fill members from the hierarchy</button>`:`<p class="hint">No level yet.</p><button type="button" class="add" data-gen="${esc(s.value)}">Create levels from the hierarchy</button>`}
+    <div class="row r-not" style="grid-template-columns:minmax(0,1fr) minmax(0,150px)"><input class="mono nl" data-nodirty aria-label="New level URI" value="${esc(nextLevel(s))}"><button type="button" data-newl="${esc(s.value)}">Add level</button></div></fieldset>`}).join('')||'<p class="mute">No concept scheme in this file. Add one under Schemes.</p>'}
+  ${orphans.length?`<fieldset><legend>Levels not linked to a scheme</legend>${orphans.map(l=>`<div class="row" style="grid-template-columns:minmax(0,1fr)"><span>${esc(levelName(l,lang))} <span class="mute mono">${esc(l.value)}</span></span><div class="tools">${ss.map(s=>`<button type="button" data-attach="${esc(l.value)}" data-to="${esc(s.value)}">Add to ${esc(label(s,lang)||curie(s.value))}</button>`).join('')}</div></div>`).join('')}</fieldset>`:''}
+  <div class="bar"><button id="bLSave" class="pri">Save levels</button><button id="bLCheck">Check levels</button><button id="bHome">Close</button><span id="ss" class="mute"></span></div>`;
+}
+function nextLevel(s){const c=inSchemeC(s)[0];const b=nsOf(c?c.value:s.value);let i=levelsOf(s).length+1;while(st.countQuads(F.namedNode(b+'level'+i),null,null,null))i++;return b+'level'+i}
+async function saveLevels(){
+  const errs=[],plan=[];
+  document.querySelectorAll('[data-ls]').forEach(f=>{const s=F.namedNode(f.dataset.ls),ls=[];
+    f.querySelectorAll('.lv').forEach(b=>{const l=F.namedNode(b.dataset.l),q=[];ls.push(l);
+      b.querySelectorAll('.LL .row').forEach(r=>{const[p,g,v]=r.querySelectorAll('select,input,textarea');if(!v.value.trim())return;if(g.value&&!/^[A-Za-z]+(-[A-Za-z0-9]+)*$/.test(g.value))errs.push('Bad language tag '+g.value);q.push([l,pn(p.value),mkLit(v.value,g.value.trim(),r.dataset.dt)])});
+      const org=b.querySelector('[data-f=org]').value.trim(),pat=b.querySelector('[data-f=pat]').value;
+      if(org){const u=expand(org);isAbs(u)?q.push([l,I('xkos','organizedBy'),F.namedNode(u)]):errs.push('Bad concept URI '+org)}
+      if(pat.trim()){try{new RegExp(pat)}catch(e){errs.push('Bad code pattern '+pat)}q.push([l,I('xkos','notationPattern'),F.literal(pat)])}
+      b.querySelectorAll('.LO .row').forEach(r=>{const[p,v]=r.querySelectorAll('input');if(!p.value.trim()&&!v.value.trim())return;try{const o=parseTerm(v.value),u=expand(p.value);if(!isAbs(u))throw new Error('Unknown property '+p.value);if(o)q.push([l,F.namedNode(u),o])}catch(e){errs.push(e.message)}});
+      plan.push([l,q])});
+    f._ls=ls;f._s=s});
+  if(errs.length){msg(errs.join('; '),true);return}
+  await pushUndo();
+  const keep=new Set(plan.map(x=>x[0].value));
+  document.querySelectorAll('[data-ls]').forEach(f=>{const old=levelsOf(f._s);if(!old.length&&!f._ls.length)return;
+    old.filter(l=>!keep.has(l.value)).forEach(l=>{all(l).filter(q=>q.object.termType==='BlankNode').forEach(q=>st.removeQuads(all(q.object)));st.removeQuads(all(l))});setLevels(f._s,f._ls)});
+  plan.forEach(([l,q])=>{all(l).filter(x=>x.object.termType!=='BlankNode'&&![NS.rdf+'type',NS.skos+'member',NS.xkos+'depth'].includes(x.predicate.value)).forEach(x=>st.removeQuad(x));q.forEach(a=>st.addQuad(...a))});
+  persist();refresh();levelsView();msg('Levels saved.');
+}
+function fillMembers(s,ls){const d=depths(s);ls.forEach(l=>st.removeQuads(all(l,MEMBER)));d.forEach((n,c)=>st.addQuad(ls[n-1],MEMBER,F.namedNode(c)))}
+async function genLevels(s){
+  const d=depths(s),n=Math.max(0,...d.values());if(!n){msg('This scheme has no concepts.',true);return}
+  await pushUndo();const b=nsOf([...d.keys()][0]),ls=[];let k=1;for(let i=1;i<=n;i++){while(st.countQuads(F.namedNode(b+'level'+k),null,null,null))k++;const l=F.namedNode(b+'level'+k++);st.addQuad(l,TYPE,LEVEL);st.addQuad(l,I('skos','prefLabel'),F.literal('Level '+i,'en'));ls.push(l)}
+  setLevels(s,ls);fillMembers(s,ls);persist();refresh();levelsView();msg(n+' levels created from the hierarchy. Rename them, then save.')}
+async function refill(s){const ls=levelsOf(s),n=Math.max(0,...depths(s).values());if(n>ls.length){msg(`The hierarchy has ${n} levels but only ${ls.length} are declared.`,true);return}
+  await pushUndo();fillMembers(s,ls);persist();refresh();levelsView();msg('Members replaced from the hierarchy. Undo brings the previous members back.')}
+function checkLevels(s){
+  const ls=levelsOf(s),out=[],push=(t,c=[])=>out.push({t,c});if(!ls.length){push('No level declared.');return out}
+  const nb=objs(s,I('xkos','numberOfLevels'));if(!nb.length)push('xkos:numberOfLevels is missing.');else if(nb.some(x=>+x.value!==ls.length))push(`xkos:numberOfLevels is ${nb.map(x=>x.value).join(', ')}, but ${ls.length} levels are listed.`);
+  if(objs(s,I('xkos','levels')).some(o=>!o.equals(NIL)&&!st.countQuads(o,FIRST,null,null)))push('xkos:levels points directly to levels, not to an rdf:List. Save levels to correct it.');
+  const at=new Map(),lang=$('lang').value;
+  ls.forEach((l,i)=>{const nm=levelName(l,lang),d=objs(l,I('xkos','depth'))[0];if(!d)push(`${nm}: xkos:depth is missing.`);else if(+d.value!==i+1)push(`${nm}: xkos:depth is ${d.value}, position in the list is ${i+1}.`);
+    const mem=objs(l,MEMBER);if(!mem.length)push(`${nm}: no member.`);mem.forEach(m=>{if(!at.has(m.value))at.set(m.value,[]);at.get(m.value).push(i)});
+    const p=objs(l,I('xkos','notationPattern'))[0];if(p){let re;try{re=new RegExp('^(?:'+p.value+')$')}catch(e){push(`${nm}: the code pattern cannot be read as a regular expression.`)}if(re){const bad=mem.filter(m=>!re.test(notation(m)));if(bad.length)push(`${nm}: codes that do not match the pattern ${p.value}`,bad)}}});
+  const cs=inSchemeC(s),inS=new Set(cs.map(c=>c.value));
+  const g=(t,f)=>{const x=cs.filter(f);if(x.length)push(t,x)};
+  g('Concepts in no level',c=>!at.has(c.value));g('Concepts in more than one level',c=>(at.get(c.value)||[]).length>1);
+  g('Concepts whose parent is not in the level just above',c=>{const a=at.get(c.value);if(!a||a.length>1)return false;const ps=parentsOf(c).filter(p=>inS.has(p.value));return ps.length?ps.some(p=>!(at.get(p.value)||[]).includes(a[0]-1)):a[0]>0});
+  const ext=[...at.keys()].filter(u=>!inS.has(u)).map(u=>F.namedNode(u));if(ext.length)push('Members that are not concepts of this scheme',ext);
+  return out}
+function checkView(){const lang=$('lang').value;$('res').innerHTML=schemes().map(s=>{const r=checkLevels(s);return `<h3 style="font-size:18px;margin-top:14px">${esc(label(s,lang)||curie(s.value))}: ${r.length?r.length+' to check':'no problem found'}</h3><ul>${r.map(x=>`<li>${esc(x.t)}${x.c.length?` (${x.c.length}): `+x.c.slice(0,30).map(c=>`<a href="#" data-go="${esc(c.value)}" style="color:inherit">${esc(notation(c)||local(c.value))}</a>`).join(', ')+(x.c.length>30?' …':''):''}</li>`).join('')}</ul>`}).join('');msg(dirty?'Checked the saved levels. Your unsaved changes are not included.':'Levels checked.');$('res').scrollIntoView({block:'nearest'})}
+
+/* ---------- XKOS: correspondences ---------- */
+let curCorr=null,asPage=0,asQ='',asT=null;const PAGE=50;
+const assocs=c=>objs(c,I('xkos','madeOf'));
+const SRC=I('xkos','sourceConcept'),TGT=I('xkos','targetConcept');
+const sName=(u,lang)=>label(F.namedNode(u),lang)||curie(u);
+function codeMap(u){const m=new Map();if(u)inSchemeC(F.namedNode(u)).forEach(c=>{const n=notation(c);if(n)m.set(n,m.has(n)?null:c.value)});return m}
+const showC=(o,m)=>{const n=notation(o);return n&&m.get(n)===o.value?n:termText(o)};
+// xkos:compares has no direction: the source side is read from the associations
+function sides(c){const cmp=objs(c,I('xkos','compares')).map(o=>o.value);const src=new Set();for(const a of assocs(c).slice(0,50))for(const x of objs(a,SRC))objs(x,I('skos','inScheme')).forEach(s=>src.add(s.value));
+  const tgt=new Set();for(const a of assocs(c).slice(0,50))for(const x of objs(a,TGT))objs(x,I('skos','inScheme')).forEach(s=>tgt.add(s.value));
+  if(cmp.length>1&&!src.has(cmp[0])&&(src.has(cmp[1])||tgt.has(cmp[0])))[cmp[0],cmp[1]]=[cmp[1],cmp[0]];return cmp}
+function corrOf(t,lang){const rows=[];for(const[P,O,w]of [[SRC,TGT,'→'],[TGT,SRC,'←']])for(const a of st.getSubjects(P,t,null))for(const c of st.getSubjects(I('xkos','madeOf'),a,null))rows.push(`<li>${w} ${objs(a,O).map(o=>st.countQuads(o,TYPE,CONCEPT,null)?`<a href="#" data-go="${esc(o.value)}" style="color:inherit">${esc(notation(o)||local(o.value))} ${esc(label(o,lang))}</a>`:esc(curie(o.value))).join(' + ')||'(none)'} <span class="mute">in <a href="#" data-corr="${esc(c.value)}" style="color:inherit">${esc(sName(c.value,lang))}</a></span></li>`);
+  return rows.length?`<fieldset><legend>Correspondences</legend><ul>${rows.join('')}</ul></fieldset>`:''}
+function slist(){let d=$('slist');if(!d){d=document.createElement('datalist');d.id='slist';document.body.appendChild(d)}const lang=$('lang').value;d.innerHTML=schemes().map(s=>`<option value="${esc(s.value)}">${esc(label(s,lang))}</option>`).join('')}
+function corrsView(){
+  pane='corrs';curCorr=null;slist();const lang=$('lang').value,cs=st.getSubjects(TYPE,CORR,null).filter(c=>c.termType==='NamedNode');
+  $('pane').innerHTML=`<h2>Correspondences</h2><p class="mute">A correspondence (xkos:Correspondence) compares two classifications and groups the associations between their concepts.</p>
+  ${cs.map(c=>`<div class="nt"><div class="lvh"><h3>${esc(sName(c.value,lang))}</h3><button type="button" data-corr="${esc(c.value)}">Open</button></div><div class="uri" style="margin:4px 0">${esc(c.value)}</div><div>${sides(c).map(u=>esc(sName(u,lang))).join(' → ')||'(no scheme)'}: ${assocs(c).length} associations</div></div>`).join('')||'<p>No correspondence yet.</p>'}
+  <fieldset><legend>New correspondence</legend><label>URI<input id="cU" class="mono" placeholder="${esc(guessBase())}correspondence1"></label><label>Label (en)<input id="cL"></label>
+  <div class="two"><label>Source scheme URI<input id="cS" class="mono" list="slist"></label><label>Target scheme URI<input id="cT" class="mono" list="slist"></label></div><button id="bCNew" class="add">Add correspondence</button></fieldset>
+  <div class="bar"><button id="bHome">Close</button></div>`}
+async function newCorr(){const u=expand($('cU').value),a=expand($('cS').value),b=expand($('cT').value);if(![u,a,b].every(isAbs)){msg('Give the URI of the correspondence and of both schemes.',true);return}
+  if(st.countQuads(F.namedNode(u),null,null,null)){msg('This URI already exists.',true);return}
+  await pushUndo();const c=F.namedNode(u);st.addQuad(c,TYPE,CORR);if($('cL').value.trim())st.addQuad(c,I('skos','prefLabel'),F.literal($('cL').value.trim(),'en'));[a,b].forEach(x=>st.addQuad(c,I('xkos','compares'),F.namedNode(x)));persist();refresh();corrView(u);msg('Correspondence added.')}
+const rowAssoc=(a=null,s='',t='',h='')=>`<div class="row r-as" ${a?`data-a="${esc(a.value)}" data-b="${a.termType==='BlankNode'?1:''}"`:''}><textarea class="mono" aria-label="Source concepts" rows="${s.split('\n').length}" style="min-height:44px">${esc(s)}</textarea><textarea class="mono" aria-label="Target concepts" rows="${t.split('\n').length}" style="min-height:44px">${esc(t)}</textarea>${del}${h?`<div class="hint" style="grid-column:1/-1">${h}</div>`:''}</div>`;
+function assocRows(){
+  const c=F.namedNode(curCorr),lang=$('lang').value,[a,b]=sides(c),ma=codeMap(a),mb=codeMap(b),q=asQ.trim().toLowerCase();
+  const tx=x=>[...objs(x,SRC),...objs(x,TGT)].map(o=>o.value+' '+notation(o)+' '+label(o,lang)).join(' ').toLowerCase();
+  const key=x=>{const o=objs(x,SRC)[0]||objs(x,TGT)[0];return o?notation(o)||o.value:''};
+  const l=assocs(c).filter(x=>!q||tx(x).includes(q)).map(x=>[key(x),x]).sort((x,y)=>x[0].localeCompare(y[0],undefined,{numeric:true})).map(x=>x[1]);
+  const pages=Math.max(1,Math.ceil(l.length/PAGE));asPage=Math.min(asPage,pages-1);const page=l.slice(asPage*PAGE,(asPage+1)*PAGE);
+  const nm=(x,P)=>objs(x,P).map(o=>esc(label(o,lang)||local(o.value))).join(' + ')||'(none)';
+  $('AS').innerHTML=page.map(x=>rowAssoc(x,objs(x,SRC).map(o=>showC(o,ma)).join('\n'),objs(x,TGT).map(o=>showC(o,mb)).join('\n'),nm(x,SRC)+' → '+nm(x,TGT))).join('');
+  $('AS')._ids=page;$('asN').innerHTML=`${l.length} associations${pages>1?`, page ${asPage+1} of ${pages} <button type="button" data-pg="-1" ${asPage?'':'disabled'}>Previous</button> <button type="button" data-pg="1" ${asPage<pages-1?'':'disabled'}>Next</button>`:''}`}
+function assocSearch(v){clearTimeout(asT);asT=setTimeout(()=>{if(pane!=='corr'||!$('asQ'))return;if(dirty){$('asQ').value=asQ;msg('Save the changes before searching.',true);return}asQ=v;asPage=0;assocRows()},200)}
+function corrView(u,keepPos){
+  pane='corr';dirty=false;if(!keepPos){asPage=0;asQ=''}curCorr=u;slist();const c=F.namedNode(u),lang=$('lang').value,[a='',b='',...more]=sides(c);
+  const rows=all(c).filter(q=>LANGP.includes(q.predicate.value)&&q.object.termType==='Literal').map(q=>rowLang(lp(q.predicate.value),q.object.language,q.object.value,litDt(q.object))).join('');
+  const M=[NS.rdf+'type',NS.xkos+'madeOf',NS.xkos+'compares'];
+  const extra=more.map(x=>rowRaw('xkos:compares',curie(x))).join('')+all(c).filter(q=>q.object.termType!=='BlankNode'&&!M.includes(q.predicate.value)&&!(LANGP.includes(q.predicate.value)&&q.object.termType==='Literal')).map(q=>rowRaw(curie(q.predicate.value),termText(q.object))).join('');
+  $('pane').innerHTML=`<h2>${esc(sName(u,lang))}</h2><div class="uri">${esc(u)}</div>
+  <fieldset><legend>Classifications compared (xkos:compares)</legend><div class="two"><label>Source scheme URI<input id="cS" class="mono" list="slist" value="${esc(a)}"></label><label>Target scheme URI<input id="cT" class="mono" list="slist" value="${esc(b)}"></label></div></fieldset>
+  <fieldset><legend>Labels and notes</legend><div id="CL">${rows}</div><button type="button" class="add" data-add="CL">Add label or note</button></fieldset>
+  <fieldset><legend>Associations (xkos:madeOf)</legend><p class="hint">Source on the left, target on the right. One concept per line, as a code of the scheme or as a URI. Several lines on one side are read as a union.</p>
+  <input id="asQ" data-nodirty type="search" placeholder="Search code, label or URI" aria-label="Search associations" value="${esc(asQ)}" style="margin-top:8px"><div id="asN" class="hint"></div><div id="AS"></div><button type="button" class="add" data-add="AS">Add association</button></fieldset>
+  <fieldset><legend>Other properties</legend><div id="CO">${extra}</div><button type="button" class="add" data-add="CO">Add property</button></fieldset>
+  <div class="bar"><button id="bCSave" class="pri">Save</button><button id="bCDel">Delete correspondence</button><button id="bCorrs">All correspondences</button><span id="ss" class="mute"></span></div>`;
+  assocRows()}
+async function saveCorr(){
+  const c=F.namedNode(curCorr),errs=[],props=[];const a=expand($('cS').value),b=expand($('cT').value);
+  [a,b].forEach(x=>{if(!isAbs(x))errs.push('Give the URI of both schemes');else props.push([c,I('xkos','compares'),F.namedNode(x)])});
+  document.querySelectorAll('#CL .row').forEach(r=>{const[p,l,v]=r.querySelectorAll('select,input,textarea');if(!v.value.trim())return;if(l.value&&!/^[A-Za-z]+(-[A-Za-z0-9]+)*$/.test(l.value))errs.push('Bad language tag '+l.value);props.push([c,pn(p.value),mkLit(v.value,l.value.trim(),r.dataset.dt)])});
+  document.querySelectorAll('#CO .row').forEach(r=>{const[p,v]=r.querySelectorAll('input');if(!p.value.trim()&&!v.value.trim())return;try{const o=parseTerm(v.value),u=expand(p.value);if(!isAbs(u))throw new Error('Unknown property '+p.value);if(o)props.push([c,F.namedNode(u),o])}catch(e){errs.push(e.message)}});
+  const ma=codeMap(a),mb=codeMap(b),rows=[];
+  const read=(x,m)=>x.value.split('\n').map(y=>y.trim()).filter(Boolean).map(y=>{if(m.get(y))return F.namedNode(m.get(y));const u=expand(y);if(m.get(y)===null||!isAbs(u)){errs.push(m.get(y)===null?`Code ${y} is used twice in the scheme: give the URI`:`Unknown code ${y}`);return null}return F.namedNode(u)}).filter(Boolean);
+  document.querySelectorAll('#AS .row').forEach(r=>{const[x,y]=r.querySelectorAll('textarea');const s=read(x,ma),t=read(y,mb);if(r.dataset.a===undefined&&!s.length&&!t.length)return;rows.push([r.dataset.a===undefined?null:r.dataset.b?F.blankNode(r.dataset.a):F.namedNode(r.dataset.a),s,t])});
+  if(errs.length){msg([...new Set(errs)].join('; '),true);return}
+  await pushUndo();const MO=I('xkos','madeOf'),shown=$('AS')._ids;
+  all(c).filter(q=>q.object.termType!=='BlankNode'&&![NS.rdf+'type',NS.xkos+'madeOf'].includes(q.predicate.value)).forEach(q=>st.removeQuad(q));props.forEach(p=>st.addQuad(...p));
+  shown.filter(x=>!rows.some(r=>r[0]?.equals(x))).forEach(x=>dropAssoc(c,x));
+  rows.forEach(([n,s,t])=>{if(!n){const base=curCorr+(curCorr.includes('#')?'_':'/')+[...s,...t].map(o=>encodeURIComponent(local(o.value))).join('_');let u=base,i=2;while(st.countQuads(F.namedNode(u),null,null,null))u=base+'_'+i++;n=F.namedNode(u);st.addQuad(c,MO,n);st.addQuad(n,TYPE,ASSOC)}
+    st.removeQuads(all(n,SRC));st.removeQuads(all(n,TGT));s.forEach(o=>st.addQuad(n,SRC,o));t.forEach(o=>st.addQuad(n,TGT,o))});
+  persist();refresh();corrView(curCorr,true);msg('Correspondence saved.')}
+function dropAssoc(c,x){st.removeQuad(c,I('xkos','madeOf'),x);if(!st.countQuads(null,I('xkos','madeOf'),x,null))st.removeQuads(all(x))}
+async function delCorr(){const b=$('bCDel');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Press again to delete';return}
+  await pushUndo();const c=F.namedNode(curCorr);assocs(c).forEach(x=>dropAssoc(c,x));st.removeQuads(all(c));st.removeQuads(all(null,null,c));dirty=false;persist();refresh();corrsView();msg('Correspondence deleted. Undo brings it back.')}
+
+/* ---------- XKOS: clicks ---------- */
+function xkosClick(t){const d=t.dataset;
+  if(d.rmbox){t.closest(d.rmbox).remove();if(pane==='levels')renum();touch();return true}
+  if(d.addtx!==undefined){t.previousElementSibling.insertAdjacentHTML('beforeend',rowTx($('lang').value,''));touch();return true}
+  if(d.addlab!==undefined){t.previousElementSibling.insertAdjacentHTML('beforeend',rowLang('prefLabel',$('lang').value,''));touch();return true}
+  if(d.addraw2!==undefined){t.previousElementSibling.insertAdjacentHTML('beforeend',rowRaw());touch();return true}
+  if(d.mv){const b=t.closest('.lv'),o=d.mv==='1'?b.nextElementSibling:b.previousElementSibling;if(o){d.mv==='1'?o.after(b):o.before(b);renum();touch();t.focus()}return true}
+  if(d.pg){if(dirty){msg('Save the changes before changing page.',true);return true}asPage+=+d.pg;assocRows();return true}
+  const s=d.gen||d.fill||d.newl||d.to;if(!s)return false;
+  if(dirty){msg('Save the levels first.',true);return true}
+  const S=F.namedNode(s);
+  if(d.gen)genLevels(S);else if(d.fill)refill(S);
+  else{const u=d.attach||expand(t.previousElementSibling.value);if(!isAbs(u)){msg('Give a level URI.',true);return true}if(!d.attach&&st.countQuads(F.namedNode(u),null,null,null)){msg('This URI already exists.',true);return true}
+    pushUndo().then(()=>{const l=F.namedNode(u);setLevels(S,[...levelsOf(S),l]);if(!d.attach)st.addQuad(l,I('skos','prefLabel'),F.literal('Level '+levelsOf(S).length,'en'));persist();refresh();levelsView();msg('Level added.')})}
+  return true}
+function renum(){document.querySelectorAll('.LV').forEach(v=>v.querySelectorAll('.dep').forEach((x,i)=>x.textContent=i+1))}
+
+
 /* ---------- SHACL ---------- */
 async function defaultShapes(){try{return await fetch('shapes/skos-shapes.ttl').then(r=>{if(!r.ok)throw 0;return r.text()})}catch(e){return ''}}
 async function shaclView(){
   pane='shacl';if(!shapes)shapes=await defaultShapes();
-  $('pane').innerHTML=`<h2>SHACL validation</h2><p class="mute">Shapes are applied to the whole vocabulary. Start from the SKOS integrity shapes, add your own profile, or open a shapes file.</p>
-  <div class="tools" style="margin:12px 0"><button id="bRun" class="pri">Validate</button><label style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);cursor:pointer;margin:0">Open shapes file<input id="shFile" type="file" accept=".ttl,.txt" hidden></label><button id="bShAppend">Add example profile</button><button id="bShReset">Reset to SKOS shapes</button></div>
+  $('pane').innerHTML=`<h2>SHACL validation</h2><p class="mute">Shapes are applied to the whole vocabulary. Start from the SKOS integrity shapes, add the XKOS shapes for a classification, add your own profile, or open a shapes file.</p>
+  <div class="tools" style="margin:12px 0"><button id="bRun" class="pri">Validate</button><label style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);cursor:pointer;margin:0">Open shapes file<input id="shFile" type="file" accept=".ttl,.txt" hidden></label><button id="bShXkos">Add XKOS shapes</button><button id="bShAppend">Add example profile</button><button id="bShReset">Reset to SKOS shapes</button></div>
   <div id="res"></div>
   <details style="margin-top:16px"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">Shapes (Turtle)</summary><textarea id="shT" class="mono" style="min-height:50vh">${esc(shapes)}</textarea></details>`;
   if(lastReport)showReport(lastReport);
@@ -352,7 +585,8 @@ function pretty(){
     const w=new Writer({prefixes});const qs=st.getQuads(null,null,null,null);
     const refs=new Map();qs.forEach(q=>{if(q.object.termType==='BlankNode')refs.set(q.object.value,(refs.get(q.object.value)||0)+1)});
     const nest=b=>w.blank(st.getQuads(b,null,null,null).map(q=>({predicate:q.predicate,object:inline(q.object)})));
-    const inline=o=>o.termType==='BlankNode'&&refs.get(o.value)===1?nest(o):o;
+    const asList=o=>{const r=[];const seen=new Set();while(!o.equals(NIL)){if(o.termType!=='BlankNode'||refs.get(o.value)!==1||seen.has(o.value))return null;seen.add(o.value);const q=st.getQuads(o,null,null,null),f=objs(o,FIRST),n=objs(o,REST);if(q.length!==2||f.length!==1||n.length!==1)return null;r.push(f[0]);o=n[0]}return r};
+    const inline=o=>{if(o.termType!=='BlankNode'||refs.get(o.value)!==1)return o;const l=asList(o);return l?w.list(l.map(inline)):nest(o)};
     const subs=[...new Set(qs.map(q=>q.subject))].filter(s=>!(s.termType==='BlankNode'&&refs.get(s.value)===1));
     const rank=s=>st.countQuads(s,TYPE,SCHEME,null)?0:1;
     subs.sort((a,b)=>rank(a)-rank(b)||a.value.localeCompare(b.value,undefined,{numeric:true}));
@@ -368,12 +602,15 @@ async function download(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
+  const cg=e.target.closest('[data-corr]');if(cg){e.preventDefault();if(leave('c'+cg.dataset.corr))corrView(cg.dataset.corr);return}
   const it=e.target.closest('.it');if(it){openC(it.dataset.u);return}
   const go=e.target.closest('[data-go]');if(go){e.preventDefault();openC(go.dataset.go);return}
   const t=e.target;
-  if(t.matches('[data-rm]')){t.closest('.row').remove();if(pane==='concept'){dirty=true;$('ss').textContent='Unsaved changes'}return}
-  if(t.dataset.add){const box=$(t.dataset.add);box.insertAdjacentHTML('beforeend',{L:rowLang('prefLabel',$('lang').value,''),N:rowNot(),ID:rowId(),R:rowRel(),O:rowRaw(),P:rowRaw()}[t.dataset.add]);if(t.dataset.add==='R')clist();box.lastElementChild.querySelector('input,textarea')?.focus();if(pane==='concept'){dirty=true;$('ss').textContent='Unsaved changes'}return}
+  if(t.matches('[data-rm]')){t.closest('.row').remove();touch();return}
+  if(xkosClick(t))return;
+  if(t.dataset.add){const box=$(t.dataset.add);box.insertAdjacentHTML('beforeend',{L:rowLang('prefLabel',$('lang').value,''),N:rowNot(),ID:rowId(),R:rowRel(),O:rowRaw(),P:rowRaw(),NT:noteBox(),CL:rowLang('prefLabel',$('lang').value,''),CO:rowRaw(),AS:rowAssoc()}[t.dataset.add]);if(t.dataset.add==='R')clist();box.lastElementChild.querySelector('input,textarea')?.focus();touch();return}
   if(t.dataset.addraw!==undefined){t.previousElementSibling.insertAdjacentHTML('beforeend',rowRaw());return}
+  if(NAV.has(t.id)&&!leave(t.id))return;
   switch(t.id){
     case 'bOpen':case 'bHome':home();break;
     case 'bPaste':pasteView();break;
@@ -382,6 +619,15 @@ document.addEventListener('click',async e=>{
     case 'bAdd':if(!st.size){msg('Open a vocabulary first.',true);break}addView();break;
     case 'bCreate':createC();break;
     case 'bSchemes':schemesView();break;
+    case 'bLevels':levelsView();break;
+    case 'bLSave':saveLevels();break;
+    case 'bLCheck':checkView();break;
+    case 'bCorrs':corrsView();break;
+    case 'bCNew':newCorr();break;
+    case 'bCSave':saveCorr();break;
+    case 'bCDel':delCorr();break;
+    case 'bShXkos':try{if($('shT').value.includes('urn:shapes:xkos#')){msg('The XKOS shapes are already there.');break}const x=await fetch('shapes/xkos-shapes.ttl').then(r=>{if(!r.ok)throw 0;return r.text()});$('shT').value+='\n\n'+x;shapes=$('shT').value;persist();msg('XKOS shapes added.')}catch(err){msg('The XKOS shapes could not be loaded.',true)}break;
+    case 'bExampleX':try{const r=await fetch('examples/xkos_example.ttl');if(!r.ok)throw 0;load(await r.text(),'xkos_example.ttl')}catch(err){msg('The example could not be loaded.',true)}break;
     case 'bSSave':saveSchemes();break;
     case 'bSNew':newScheme();break;
     case 'bShacl':shaclView();break;
@@ -401,11 +647,11 @@ document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='file'&&t.files[0]){try{load(await t.files[0].text(),t.files[0].name)}catch(err){msg('Turtle error: '+err.message,true)}}
   if(t.id==='shFile'&&t.files[0]){$('shT').value=await t.files[0].text();shapes=$('shT').value;persist();msg('Shapes loaded from '+t.files[0].name+'.')}
-  if(pane==='concept'&&$('pane').contains(t)){dirty=true;$('ss').textContent='Unsaved changes'}
+  if($('pane').contains(t))touch(t);
 });
-document.addEventListener('input',e=>{if(pane==='concept'&&$('pane').contains(e.target)){dirty=true;$('ss').textContent='Unsaved changes'}});
+document.addEventListener('input',e=>{if(e.target.id==='asQ'){assocSearch(e.target.value);return}if($('pane').contains(e.target))touch(e.target)});
 document.addEventListener('keydown',e=>{const it=e.target.closest?.('.it');if(it&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openC(it.dataset.u)}
-  if((e.ctrlKey||e.metaKey)&&e.key==='s'&&pane==='concept'){e.preventDefault();saveC()}});
+  if((e.ctrlKey||e.metaKey)&&e.key==='s'&&EDITP.has(pane)){e.preventDefault();({concept:saveC,levels:saveLevels,corr:saveCorr})[pane]()}});
 $('q').addEventListener('input',refresh);$('view').addEventListener('change',refresh);$('lang').addEventListener('change',()=>{refresh();if(pane==='concept'&&!dirty)renderC()});
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 

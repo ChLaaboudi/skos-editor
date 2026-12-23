@@ -1,0 +1,39 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xkos: <http://rdf-vocabulary.ddialliance.org/xkos#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix v1: <http://example.org/fruit/v1/> .
+@prefix v2: <http://example.org/fruit/v2/> .
+@prefix co: <http://example.org/fruit/v1-v2/> .
+
+# Fictitious classification, made only to show the XKOS features of the editor.
+
+v1:scheme a skos:ConceptScheme ; skos:prefLabel "Example fruit classification, version 1"@en ;
+  xkos:numberOfLevels "2"^^xsd:positiveInteger ; xkos:levels ( v1:level1 v1:level2 ) .
+v1:level1 a xkos:ClassificationLevel ; skos:prefLabel "Groups"@en, "Groupes"@fr ; xkos:depth "1"^^xsd:positiveInteger ;
+  xkos:notationPattern "[A-Z]" ; skos:member v1:A, v1:B .
+v1:level2 a xkos:ClassificationLevel ; skos:prefLabel "Classes"@en, "Classes"@fr ; xkos:depth "2"^^xsd:positiveInteger ;
+  xkos:notationPattern "[A-Z][0-9]" ; skos:member v1:A1, v1:A2, v1:B1 .
+v1:A a skos:Concept ; skos:inScheme v1:scheme ; skos:topConceptOf v1:scheme ; skos:notation "A" ; skos:prefLabel "Citrus fruit"@en, "Agrumes"@fr ; skos:narrower v1:A1, v1:A2 .
+v1:A1 a skos:Concept ; skos:inScheme v1:scheme ; skos:notation "A1" ; skos:prefLabel "Oranges"@en, "Oranges"@fr ; skos:broader v1:A ;
+  xkos:coreContentNote "Sweet and bitter oranges."@en ; xkos:additionalContentNote "Also includes blood oranges."@en ; xkos:exclusionNote "Excludes mandarins, see A2."@en .
+v1:A2 a skos:Concept ; skos:inScheme v1:scheme ; skos:notation "A2" ; skos:prefLabel "Other citrus fruit"@en, "Autres agrumes"@fr ; skos:broader v1:A ; xkos:inclusionNote v1:noteA2 .
+v1:noteA2 a xkos:ExplanatoryNote ; xkos:plainText "Mandarins, lemons and limes."@en, "Mandarines, citrons et limes."@fr .
+v1:B a skos:Concept ; skos:inScheme v1:scheme ; skos:topConceptOf v1:scheme ; skos:notation "B" ; skos:prefLabel "Pome fruit"@en, "Fruits à pépins"@fr ; skos:narrower v1:B1 .
+v1:B1 a skos:Concept ; skos:inScheme v1:scheme ; skos:notation "B1" ; skos:prefLabel "Apples and pears"@en, "Pommes et poires"@fr ; skos:broader v1:B .
+
+v2:scheme a skos:ConceptScheme ; skos:prefLabel "Example fruit classification, version 2"@en ; xkos:supersedes v1:scheme ;
+  xkos:numberOfLevels "2"^^xsd:positiveInteger ; xkos:levels ( v2:level1 v2:level2 ) .
+v2:level1 a xkos:ClassificationLevel ; skos:prefLabel "Groups"@en ; xkos:depth "1"^^xsd:positiveInteger ; xkos:notationPattern "[A-Z]" ; skos:member v2:A, v2:B .
+v2:level2 a xkos:ClassificationLevel ; skos:prefLabel "Classes"@en ; xkos:depth "2"^^xsd:positiveInteger ; xkos:notationPattern "[A-Z][0-9]" ; skos:member v2:A1, v2:B1, v2:B2 .
+v2:A a skos:Concept ; skos:inScheme v2:scheme ; skos:topConceptOf v2:scheme ; skos:notation "A" ; skos:prefLabel "Citrus fruit"@en ; skos:narrower v2:A1 .
+v2:A1 a skos:Concept ; skos:inScheme v2:scheme ; skos:notation "A1" ; skos:prefLabel "Oranges and other citrus fruit"@en ; skos:broader v2:A .
+v2:B a skos:Concept ; skos:inScheme v2:scheme ; skos:topConceptOf v2:scheme ; skos:notation "B" ; skos:prefLabel "Pome fruit"@en ; skos:narrower v2:B1, v2:B2 .
+v2:B1 a skos:Concept ; skos:inScheme v2:scheme ; skos:notation "B1" ; skos:prefLabel "Apples"@en ; skos:broader v2:B .
+v2:B2 a skos:Concept ; skos:inScheme v2:scheme ; skos:notation "B2" ; skos:prefLabel "Pears"@en ; skos:broader v2:B .
+
+<http://example.org/fruit/v1-v2> a xkos:Correspondence ; skos:prefLabel "Version 1 to version 2"@en ; xkos:compares v1:scheme, v2:scheme ;
+  xkos:madeOf co:A, co:B, co:A1_A2_A1, co:B1_B1_B2 .
+co:A a xkos:ConceptAssociation ; xkos:sourceConcept v1:A ; xkos:targetConcept v2:A .
+co:B a xkos:ConceptAssociation ; xkos:sourceConcept v1:B ; xkos:targetConcept v2:B .
+co:A1_A2_A1 a xkos:ConceptAssociation ; xkos:sourceConcept v1:A1, v1:A2 ; xkos:targetConcept v2:A1 .
+co:B1_B1_B2 a xkos:ConceptAssociation ; xkos:sourceConcept v1:B1 ; xkos:targetConcept v2:B1, v2:B2 .

@@ -1,6 +1,6 @@
 # SKOS editor
 
-A standalone SKOS vocabulary editor that runs entirely in the browser. No server, no database, no installation: the vocabulary stays in the user's browser until it is exported.
+A standalone SKOS and XKOS vocabulary editor that runs entirely in the browser. No server, no database, no installation: the vocabulary stays in the user's browser until it is exported.
 
 ## Features
 
@@ -13,10 +13,18 @@ A standalone SKOS vocabulary editor that runs entirely in the browser. No server
   - relations and mappings: broader, narrower, related, exactMatch, closeMatch, broadMatch, narrowMatch, relatedMatch, with optional inverse maintenance
   - scheme membership, top concept, owl:deprecated
   - any other property, as prefixed name or IRI
+- XKOS, for statistical classifications:
+  - explanatory notes: inclusionNote, coreContentNote, additionalContentNote, exclusionNote, caseLaw, as text or as xkos:ExplanatoryNote resources with xkos:plainText
+  - levels (xkos:ClassificationLevel): create them from the hierarchy, order, describe, assign members. xkos:levels is written as an ordered rdf:List; xkos:depth and xkos:numberOfLevels follow the order
+  - level checks: codes against xkos:notationPattern, concepts in no level or in several, parent not in the level just above, depth and number of levels
+  - correspondences (xkos:Correspondence) and their associations, with one or more source and target concepts, entered as codes or URIs
+  - relations: specializes, generalizes, isPartOf, hasPart, causal, sequential and temporal relations, disjoint. Inverses are kept only for the pairs declared as owl:inverseOf in the ontology
+  - scheme properties (covers, follows, supersedes, variant, belongsTo...) under Schemes, with suggestions
 - Add and delete concepts, edit concept schemes and prefixes.
 - Undo (last 30 changes).
 - SHACL validation in the browser, with editable shapes:
   - `shapes/skos-shapes.ttl`: generic SKOS integrity shapes (labels, uniqueness per language, scheme membership, relations)
+  - `shapes/xkos-shapes.ttl`: XKOS domains, ranges and datatypes (violations) and good practices (warnings)
   - `shapes/authoritative-domains-profile.ttl`: example application profile (dc:identifier pattern, typed adms:identifier, English prefLabel)
   - any shapes file can be opened or pasted
 - Export as Turtle (copy or download), with nested blank nodes for identifiers.
@@ -30,8 +38,10 @@ A standalone SKOS vocabulary editor that runs entirely in the browser. No server
 index.html
 skoskit.min.js
 shapes/skos-shapes.ttl
+shapes/xkos-shapes.ttl
 shapes/authoritative-domains-profile.ttl
 examples/authoritative_domains.ttl
+examples/xkos_example.ttl
 build/entry.mjs
 README.md
 ```
@@ -44,8 +54,10 @@ To change the default example, replace `examples/authoritative_domains.ttl` (and
 ## Limits
 
 - The editor works on one Turtle file at a time. Very large vocabularies (above about 50,000 triples) will be slow.
-- Blank nodes other than adms:identifier values are kept but not editable in the form.
+- Blank nodes other than adms:identifier values, explanatory notes, level lists and concept associations are kept but not editable in the form.
 - Data is kept only in the current browser. Export the Turtle file to keep or share a version.
+- `examples/xkos_example.ttl` is a fictitious classification, made only to show the features.
+- Code patterns are tested with JavaScript regular expressions, on the whole code.
 - SHACL-SPARQL constraints are not supported (SHACL Core only).
 
 ## Third-party code
@@ -66,5 +78,6 @@ npx esbuild build/entry.mjs --bundle --minify --format=iife --platform=browser -
 Specifications:
 
 - SKOS Reference: https://www.w3.org/TR/skos-reference/
+- XKOS: https://rdf-vocabulary.ddialliance.org/xkos.html
 - SHACL: https://www.w3.org/TR/shacl/
 - ADMS: https://www.w3.org/TR/vocab-adms/

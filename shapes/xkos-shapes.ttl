@@ -1,0 +1,72 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xkos: <http://rdf-vocabulary.ddialliance.org/xkos#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix shx: <urn:shapes:xkos#> .
+
+# XKOS shapes, to use together with skos-shapes.ttl.
+# Violation: a domain, range or datatype of the XKOS ontology (version 1.2) is not respected.
+# Warning: a good practice, not a rule of the ontology.
+
+shx:SchemeShape a sh:NodeShape ;
+  sh:targetClass skos:ConceptScheme ;
+  sh:property [ sh:path xkos:numberOfLevels ; sh:datatype xsd:positiveInteger ;
+    sh:message "xkos:numberOfLevels must be an xsd:positiveInteger." ] ;
+  sh:property [ sh:path xkos:numberOfLevels ; sh:maxCount 1 ; sh:severity sh:Warning ;
+    sh:message "A scheme should have one xkos:numberOfLevels." ] ;
+  sh:property [ sh:path xkos:levels ; sh:maxCount 1 ; sh:severity sh:Warning ;
+    sh:message "A scheme should have one xkos:levels list." ] ;
+  sh:property [ sh:path xkos:levels ;
+    sh:or ( [ sh:hasValue rdf:nil ] [ sh:property [ sh:path rdf:first ; sh:minCount 1 ] ] ) ;
+    sh:message "xkos:levels must point to an rdf:List of levels." ] ;
+  sh:property [ sh:path ( xkos:levels [ sh:zeroOrMorePath rdf:rest ] rdf:first ) ; sh:class xkos:ClassificationLevel ;
+    sh:message "Each item of xkos:levels must be a declared xkos:ClassificationLevel." ] ;
+  sh:property [ sh:path xkos:follows ; sh:nodeKind sh:IRI ; sh:message "xkos:follows must point to a scheme (IRI)." ] ;
+  sh:property [ sh:path xkos:supersedes ; sh:nodeKind sh:IRI ; sh:message "xkos:supersedes must point to a scheme (IRI)." ] ;
+  sh:property [ sh:path xkos:variant ; sh:nodeKind sh:IRI ; sh:message "xkos:variant must point to a scheme (IRI)." ] ;
+  sh:property [ sh:path xkos:covers ; sh:nodeKind sh:BlankNodeOrIRI ; sh:message "xkos:covers must point to a concept." ] .
+
+shx:LevelShape a sh:NodeShape ;
+  sh:targetClass xkos:ClassificationLevel ;
+  sh:property [ sh:path xkos:depth ; sh:datatype xsd:positiveInteger ;
+    sh:message "xkos:depth must be an xsd:positiveInteger (1 for the highest level)." ] ;
+  sh:property [ sh:path xkos:depth ; sh:minCount 1 ; sh:maxCount 1 ; sh:severity sh:Warning ;
+    sh:message "A level should have one xkos:depth." ] ;
+  sh:property [ sh:path xkos:notationPattern ; sh:datatype xsd:string ;
+    sh:message "xkos:notationPattern must be an xsd:string." ] ;
+  sh:property [ sh:path xkos:organizedBy ; sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:message "xkos:organizedBy must point to a concept." ] ;
+  sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ; sh:severity sh:Warning ;
+    sh:message "A level should have a skos:prefLabel, at most one per language." ] ;
+  sh:property [ sh:path skos:member ; sh:minCount 1 ; sh:severity sh:Warning ;
+    sh:message "A level should have members (skos:member)." ] .
+
+shx:CorrespondenceShape a sh:NodeShape ;
+  sh:targetClass xkos:Correspondence ;
+  sh:property [ sh:path xkos:compares ; sh:nodeKind sh:IRI ;
+    sh:message "xkos:compares must point to a scheme (IRI)." ] ;
+  sh:property [ sh:path xkos:compares ; sh:minCount 2 ; sh:severity sh:Warning ;
+    sh:message "A correspondence should compare two schemes (xkos:compares)." ] ;
+  sh:property [ sh:path xkos:madeOf ; sh:class xkos:ConceptAssociation ;
+    sh:message "xkos:madeOf must point to a declared xkos:ConceptAssociation." ] ;
+  sh:property [ sh:path xkos:madeOf ; sh:minCount 1 ; sh:severity sh:Warning ;
+    sh:message "The correspondence has no association (xkos:madeOf)." ] .
+
+shx:AssociationShape a sh:NodeShape ;
+  sh:targetClass xkos:ConceptAssociation ;
+  sh:property [ sh:path xkos:sourceConcept ; sh:nodeKind sh:IRI ;
+    sh:message "xkos:sourceConcept must point to a concept (IRI)." ] ;
+  sh:property [ sh:path xkos:targetConcept ; sh:nodeKind sh:IRI ;
+    sh:message "xkos:targetConcept must point to a concept (IRI)." ] ;
+  sh:property [ sh:path xkos:sourceConcept ; sh:minCount 1 ; sh:severity sh:Warning ;
+    sh:message "The association has no source concept." ] ;
+  sh:property [ sh:path xkos:targetConcept ; sh:minCount 1 ; sh:severity sh:Warning ;
+    sh:message "The association has no target concept." ] .
+
+shx:NoteShape a sh:NodeShape ;
+  sh:targetClass xkos:ExplanatoryNote ;
+  sh:property [ sh:path xkos:plainText ; sh:nodeKind sh:Literal ;
+    sh:message "xkos:plainText must be a literal." ] ;
+  sh:property [ sh:path xkos:plainText ; sh:minCount 1 ; sh:severity sh:Warning ;
+    sh:message "An explanatory note should have an xkos:plainText." ] .
