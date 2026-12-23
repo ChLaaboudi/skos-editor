@@ -1,0 +1,35 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix shp: <urn:shapes:skos#> .
+
+# Generic SKOS integrity shapes (SKOS Reference, section on integrity conditions)
+
+shp:ConceptSchemeShape a sh:NodeShape ;
+  sh:targetClass skos:ConceptScheme ;
+  sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ; sh:datatype rdf:langString ;
+    sh:message "A concept scheme needs at least one skos:prefLabel, with at most one per language." ] .
+
+shp:ConceptShape a sh:NodeShape ;
+  sh:targetClass skos:Concept ;
+  sh:nodeKind sh:IRI ;
+  sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ; sh:datatype rdf:langString ;
+    sh:disjoint skos:altLabel , skos:hiddenLabel ;
+    sh:message "A concept needs a skos:prefLabel, at most one per language, not repeated as altLabel or hiddenLabel (SKOS S13, S14)." ] ;
+  sh:property [ sh:path skos:altLabel ; sh:datatype rdf:langString ; sh:disjoint skos:hiddenLabel ;
+    sh:message "skos:altLabel must be a language-tagged string, not also a hiddenLabel." ] ;
+  sh:property [ sh:path skos:inScheme ; sh:minCount 1 ; sh:class skos:ConceptScheme ;
+    sh:message "A concept must be in a declared skos:ConceptScheme (skos:inScheme)." ] ;
+  sh:property [ sh:path skos:topConceptOf ; sh:class skos:ConceptScheme ;
+    sh:message "skos:topConceptOf must point to a declared concept scheme." ] ;
+  sh:property [ sh:path skos:broader ; sh:nodeKind sh:IRI ; sh:class skos:Concept ;
+    sh:message "skos:broader must point to a declared skos:Concept." ] ;
+  sh:property [ sh:path skos:narrower ; sh:nodeKind sh:IRI ; sh:class skos:Concept ;
+    sh:message "skos:narrower must point to a declared skos:Concept." ] ;
+  sh:property [ sh:path skos:related ; sh:class skos:Concept ; sh:disjoint skos:broader , skos:narrower ;
+    sh:message "skos:related must point to a declared concept that is not also broader or narrower (SKOS S27)." ] ;
+  sh:property [ sh:path ( [ sh:oneOrMorePath skos:broader ] ) ; sh:disjoint skos:narrower ;
+    sh:severity sh:Warning ; sh:message "A concept is both broader and narrower of the same concept." ] ;
+  sh:property [ sh:path skos:definition ; sh:datatype rdf:langString ; sh:uniqueLang true ;
+    sh:severity sh:Warning ; sh:message "skos:definition should be language-tagged, one per language." ] .

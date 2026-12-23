@@ -1,0 +1,41 @@
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dc: <http://purl.org/dc/elements/1.1/> .
+@prefix adms: <http://www.w3.org/ns/adms#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix dt: <http://data.europa.eu/5rv/authoritative_domains/datatype/> .
+@prefix shp: <urn:shapes:authoritative-domains#> .
+
+# Profile shapes for ESTAT_AUTHORITATIVE_DOMAINS
+
+shp:ADConceptShape a sh:NodeShape ;
+  sh:targetClass skos:Concept ;
+  sh:property [ sh:path dc:identifier ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^[A-Z0-9_]+$" ;
+    sh:message "One dc:identifier, in capital letters, digits or _." ] ;
+  sh:property [ sh:path skos:prefLabel ; sh:qualifiedValueShape [ sh:languageIn ( "en" ) ] ; sh:qualifiedMinCount 1 ;
+    sh:message "An English skos:prefLabel is required." ] ;
+  sh:property [ sh:path adms:identifier ; sh:node shp:IdentifierShape ;
+    sh:message "Each adms:identifier must be a valid adms:Identifier." ] ;
+  sh:property [ sh:path adms:identifier ; sh:qualifiedValueShape [ sh:path skos:notation ; sh:datatype dt:SDMX_CODE ] ;
+    sh:qualifiedMinCount 1 ; sh:qualifiedMaxCount 1 ; sh:message "Exactly one identifier of type dt:SDMX_CODE." ] ;
+  sh:property [ sh:path adms:identifier ; sh:qualifiedValueShape [ sh:path skos:notation ; sh:datatype dt:EDAMIS ] ;
+    sh:qualifiedMinCount 1 ; sh:severity sh:Warning ; sh:message "No identifier of type dt:EDAMIS." ] ;
+  sh:property [ sh:path adms:identifier ; sh:qualifiedValueShape [ sh:path skos:notation ; sh:datatype dt:Eurobase ] ;
+    sh:qualifiedMinCount 1 ; sh:severity sh:Warning ; sh:message "No identifier of type dt:Eurobase." ] ;
+  sh:property [ sh:path adms:identifier ; sh:qualifiedValueShape [ sh:path skos:notation ; sh:datatype dt:SDMX_URN ] ;
+    sh:qualifiedMaxCount 1 ; sh:message "At most one identifier of type dt:SDMX_URN." ] ;
+  sh:property [ sh:path owl:deprecated ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+    sh:message "owl:deprecated must be one xsd:boolean." ] .
+
+shp:IdentifierShape a sh:NodeShape ;
+  sh:class adms:Identifier ;
+  sh:property [ sh:path skos:notation ; sh:minCount 1 ; sh:maxCount 1 ;
+    sh:or ( [ sh:datatype dt:SDMX_CODE ] [ sh:datatype dt:EDAMIS ] [ sh:datatype dt:Eurobase ] [ sh:datatype dt:SDMX_URN ] ) ;
+    sh:message "An identifier has one skos:notation typed dt:SDMX_CODE, dt:EDAMIS, dt:Eurobase or dt:SDMX_URN." ] ;
+  sh:property [ sh:path adms:schemaAgency ; sh:minCount 1 ; sh:message "An identifier needs adms:schemaAgency." ] .
+
+shp:URNShape a sh:NodeShape ;
+  sh:targetObjectsOf skos:notation ;
+  sh:or ( [ sh:not [ sh:datatype dt:SDMX_URN ] ] [ sh:pattern "^urn:sdmx:org\\.sdmx\\.infomodel\\." ] ) ;
+  sh:message "An dt:SDMX_URN value must start with urn:sdmx:org.sdmx.infomodel." .

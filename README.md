@@ -1,0 +1,70 @@
+# SKOS editor
+
+A standalone SKOS vocabulary editor that runs entirely in the browser. No server, no database, no installation: the vocabulary stays in the user's browser until it is exported.
+
+## Features
+
+- Open a SKOS vocabulary from a Turtle file, by pasting Turtle, or load the bundled example (Eurostat authoritative domains, 288 concepts).
+- Browse concepts as a list or a tree (skos:broader / skos:narrower), search by label, notation or URI, choose the display language.
+- Edit a concept:
+  - labels and notes with language tags: prefLabel, altLabel, hiddenLabel, definition, scopeNote, note, example, editorialNote, changeNote, historyNote
+  - skos:notation, with an optional datatype
+  - adms:identifier (value, datatype, schema agency)
+  - relations and mappings: broader, narrower, related, exactMatch, closeMatch, broadMatch, narrowMatch, relatedMatch, with optional inverse maintenance
+  - scheme membership, top concept, owl:deprecated
+  - any other property, as prefixed name or IRI
+- Add and delete concepts, edit concept schemes and prefixes.
+- Undo (last 30 changes).
+- SHACL validation in the browser, with editable shapes:
+  - `shapes/skos-shapes.ttl`: generic SKOS integrity shapes (labels, uniqueness per language, scheme membership, relations)
+  - `shapes/authoritative-domains-profile.ttl`: example application profile (dc:identifier pattern, typed adms:identifier, English prefLabel)
+  - any shapes file can be opened or pasted
+- Export as Turtle (copy or download), with nested blank nodes for identifiers.
+- Autosave of the vocabulary and the shapes in the browser (localStorage).
+
+## Deploy on GitHub Pages
+
+1. Create a repository and copy these files into it, keeping the folders:
+
+```
+index.html
+skoskit.min.js
+shapes/skos-shapes.ttl
+shapes/authoritative-domains-profile.ttl
+examples/authoritative_domains.ttl
+build/entry.mjs
+README.md
+```
+
+2. In the repository, go to Settings > Pages, choose "Deploy from a branch", branch `main`, folder `/ (root)`, and save.
+3. The editor is then available at `https://<user>.github.io/<repository>/`.
+
+To change the default example, replace `examples/authoritative_domains.ttl` (and the file name in `index.html`). To change the default shapes, edit the files in `shapes/`.
+
+## Limits
+
+- The editor works on one Turtle file at a time. Very large vocabularies (above about 50,000 triples) will be slow.
+- Blank nodes other than adms:identifier values are kept but not editable in the form.
+- Data is kept only in the current browser. Export the Turtle file to keep or share a version.
+- SHACL-SPARQL constraints are not supported (SHACL Core only).
+
+## Third-party code
+
+`skoskit.min.js` is a browser bundle of three MIT-licensed libraries:
+
+- N3.js (Turtle parsing and writing) – https://github.com/rdfjs/N3.js
+- rdf-validate-shacl (SHACL validation) – https://github.com/zazuko/rdf-validate-shacl
+- @zazuko/env (RDF/JS environment) – https://github.com/zazuko/env
+
+To rebuild it:
+
+```
+npm install n3@2.13.12 rdf-validate-shacl@0.5.10 @zazuko/env@3.0.6 esbuild
+npx esbuild build/entry.mjs --bundle --minify --format=iife --platform=browser --target=es2020 --define:process.env.NODE_ENV='"production"' --outfile=skoskit.min.js
+```
+
+Specifications:
+
+- SKOS Reference: https://www.w3.org/TR/skos-reference/
+- SHACL: https://www.w3.org/TR/shacl/
+- ADMS: https://www.w3.org/TR/vocab-adms/
