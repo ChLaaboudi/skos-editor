@@ -175,22 +175,37 @@ let st=new Store(),prefixes={},name='',sel=null,dirty=false,undo=[],shapes='',la
 /* ---------- helpers ---------- */
 const all=(s,p,o)=>st.getQuads(s||null,p||null,o||null,null);
 const objs=(s,p)=>st.getObjects(s,p,null);
-// Labels of outside resources (countries, NUTS, GEONOM), copied from Cellar into labels/. Shown only, never added to the vocabulary.
-let xIndex=null,xUsed=new Set();const xSets=new Map();
-const xFind=u=>{const s=xIndex?.sets.find(x=>u.startsWith(x.prefix)&&!/[/#]/.test(u.slice(x.prefix.length)));return s&&xSets.has(s.file)?{set:s,e:xSets.get(s.file)[u.slice(s.prefix.length)]}:null};
-function xLabel(u,lang){const e=xFind(u)?.e||xIndex?.schemes[u];if(!e)return '';const l=e[lang]||e['']||e.en||Object.values(e)[0]||'',c=local(u);return l.startsWith(c+' ')?l.slice(c.length+1):l}
-async function xLoad(){try{
-  if(!xIndex)xIndex=await fetch('labels/index.json').then(r=>{if(!r.ok)throw 0;return r.json()});
-  const S=st,need=new Set();for(const o of S.getObjects(null,null,null))if(o.termType==='NamedNode'){const x=xIndex.sets.find(x=>o.value.startsWith(x.prefix));if(x)need.add(x)}
-  await Promise.all([...need].filter(x=>!xSets.has(x.file)).map(async x=>xSets.set(x.file,await fetch('labels/'+x.file).then(r=>{if(!r.ok)throw 0;return r.json()}))));
-  if(S!==st)return;xUsed=need;if(!dirty&&(ro||['concept','corr','corrs','assocs','assoc'].includes(pane))&&pane!=='home'&&pane!=='paste')show()}catch(e){}}
-const xNote=()=>xUsed.size?`<p class="hint" style="margin-top:14px">Labels of ${[...xUsed].map(x=>esc(x.name)).join(', ')}: from Cellar, ${esc(xIndex.date)}. They are not added to your file.</p>`:'';
+// General rule: every object that has no label in the file gets the label of its publisher.
+// The labels are stored in labels/ (see build/labels.py), one file per namespace, loaded only when needed.
+// They are shown only, never added to the vocabulary.
+let xIndex=null,xMisc=null,xDone=false;const xSets=new Map();
+const xNs=u=>(u.match(/^(.*[#/])[^#/]*$/)||[,''])[1];
+const xGet=u=>{const ns=xNs(u);return xSets.get(ns)?.[u.slice(ns.length)]||xMisc?.[u]};
+const xText=(u,lang)=>{const e=xGet(u);return e?e[lang]||e.en||e['']||Object.values(e)[0]||'':''};
+// some publishers put the code in the label: "62.10 Computer programming", "0101 21 00 -- Pure-bred"
+function xName(u,lang){const l=xText(u,lang);if(!l)return null;const c=local(u),m=l.match(/^(\S+(?: \d\d){0,2})\s+(\S.*)$/),k=m&&m[1].replace(/[.\s]/g,'');
+  return m&&(m[1]===c||(/\d/.test(k)&&c.replace(/[.\s]/g,'').startsWith(k)))?{code:m[1],text:m[2]}:{code:c,text:l}}
+const xLabel=(u,lang)=>xName(u,lang)?.text||'';
+const xOne=(u,lang)=>{const x=xName(u,lang);return x?`<b>${esc(x.code)}</b> ${esc(x.text)}`:''};
+async function xLoad(){xDone=false;try{
+  const get=f=>fetch('labels/'+f).then(r=>{if(!r.ok)throw 0;return r.json()});
+  if(!xIndex)xIndex=await get('index.json');
+  const S=st,need=new Set();let misc=false,P=I('skos','prefLabel');
+  for(const o of S.getObjects(null,null,null))if(o.termType==='NamedNode'&&!S.countQuads(o,P,null,null)){const ns=xNs(o.value);if(xIndex.sets[ns])need.add(ns);if(/^https?:\/\/([\w-]+\.)*(europa\.eu|un\.org|fao\.org)\//.test(o.value))misc=true}
+  const jobs=[...need].filter(ns=>!xSets.has(ns)).map(async ns=>xSets.set(ns,await get(xIndex.sets[ns])));if(misc&&!xMisc)jobs.push(get('misc.json').then(m=>{xMisc=m}));
+  await Promise.allSettled(jobs);if(S!==st)return;xDone=misc||need.size>0;xPaint()}catch(e){}}
+function xPaint(){if(!xDone||dirty)return;const a=document.activeElement;
+  if(pane==='assocs')acRows();else if($('pane').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;else if(ro?!['home','paste'].includes(pane):['concept','corr','corrs','assoc'].includes(pane))show();
+  if(pane==='assocs'&&!$('xn'))$('pane').querySelector('.view')?.insertAdjacentHTML('beforeend',xNote())}
+const xNote=()=>xDone?`<p id="xn" class="hint" style="margin-top:14px">Labels of outside resources: from ${esc(xIndex.sources.join(' and '))}, ${esc(xIndex.date)}. They are not added to your file.</p>`:'';
 const curie=u=>{let best='';let bp='';for(const[k,v]of Object.entries(prefixes))if(u.startsWith(v)&&v.length>bp.length&&/^[\w.-]*$/.test(u.slice(v.length))){best=k;bp=v}return bp?`${best}:${u.slice(bp.length)}`:`<${u}>`};
 const expand=t=>{t=t.trim();if(t.startsWith('<')&&t.endsWith('>'))return t.slice(1,-1);const m=t.match(/^([\w.-]*):(.*)$/);if(m&&(prefixes[m[1]]??NS[m[1]])!==undefined)return (prefixes[m[1]]??NS[m[1]])+m[2];return t};
 const concepts=()=>st.getSubjects(TYPE,CONCEPT,null).filter(t=>t.termType==='NamedNode');
 const schemes=()=>st.getSubjects(TYPE,SCHEME,null).filter(t=>t.termType==='NamedNode');
 function label(t,lang){const ls=objs(t,I('skos','prefLabel'));const l=ls.find(x=>x.language===lang)||ls.find(x=>x.language==='en')||ls[0];return l?l.value:''}
 function notation(t){const n=objs(t,I('skos','notation'))[0];if(n)return n.value;const id=objs(t,I('dc','identifier'))[0];return id?id.value:''}
+// label without the code, when the publisher repeats the code in the label (display only)
+function bare(t,lang){const l=label(t,lang),n=notation(t);return n&&l.startsWith(n+' ')&&l.length>n.length+1?l.slice(n.length+1):l}
 function local(u){const m=u.match(/[#/]([^#/]+)$/);return m?m[1]:u}
 function termText(o){if(o.termType==='NamedNode')return curie(o.value);if(o.termType==='BlankNode')return '_:'+o.value;let s=JSON.stringify(o.value);if(o.language)return s+'@'+o.language;if(o.datatype&&o.datatype.value!==NS.xsd+'string')return s+'^^'+curie(o.datatype.value);return s}
 function parseTerm(t){t=t.trim();if(!t)return null;let m;
@@ -221,7 +236,7 @@ function refresh(){
   $('vname').textContent=st.size?name:'No vocabulary loaded';
   const q=$('q').value.trim().toLowerCase(),lang=$('lang').value,tree=$('view').value==='tree'&&!q;
   const dep=t=>objs(t,I('owl','deprecated')).some(o=>o.value==='true'||o.value==='1');
-  const item=(t,d)=>`<div class="it${dep(t)?' dep':''}" role="option" tabindex="0" data-u="${esc(t.value)}" aria-selected="${t.value===sel}" style="padding-left:${12+d*18}px"><code>${esc(notation(t)||local(t.value))}</code><span>${esc(label(t,lang)||'(no label)')}</span></div>`;
+  const item=(t,d)=>`<div class="it${dep(t)?' dep':''}" role="option" tabindex="0" data-u="${esc(t.value)}" aria-selected="${t.value===sel}" style="padding-left:${12+d*18}px"><code>${esc(notation(t)||local(t.value))}</code><span>${esc(bare(t,lang)||'(no label)')}</span></div>`;
   let html='';const cs=concepts();
   if(tree){
     const kids=new Map(),hasParent=new Set();
@@ -308,7 +323,7 @@ const rowLang=(p='prefLabel',l='en',v='',dt='')=>`<div class="row r-lang" data-d
 const rowNot=(v='',d='')=>`<div class="row r-not"><input aria-label="Notation" value="${esc(v)}"><input aria-label="Datatype" value="${esc(d)}" class="mono">${del}</div>`;
 const rowId=(v='',d='',a='')=>`<div class="row r-id"><input aria-label="Identifier value" value="${esc(v)}"><input aria-label="Datatype" value="${esc(d)}" class="mono"><input aria-label="Schema agency" value="${esc(a)}">${del}</div>`;
 const rowRel=(p='broader',v='')=>{const lang=$('lang').value;const cs=concepts().filter(c=>c.value!==sel);const known=cs.some(c=>c.value===v);
-  return `<div class="row r-rel"><select aria-label="Relation">${RELP.map(x=>lp(x)).map(x=>`<option ${x===p?'selected':''}>${x}</option>`).join('')}</select><input aria-label="Target concept" list="clist" value="${esc(v)}" placeholder="concept URI or notation" class="mono">${del}</div>`};
+  return `<div class="row r-rel"><select aria-label="Relation">${RELP.map(x=>lp(x)).map(x=>`<option ${x===p?'selected':''}>${x}</option>`).join('')}</select><input aria-label="Target concept" list="clist" value="${esc(v)}" placeholder="concept URI or notation" class="mono">${del}${v&&!known&&xName(v,lang)?`<div class="hint" style="grid-column:1/-1">${xOne(v,lang)}</div>`:''}</div>`};
 const rowRaw=(p='',v='')=>`<div class="row r-raw"><input aria-label="Property" list="plist" value="${esc(p)}" class="mono"><input aria-label="Value" value="${esc(v)}" class="mono">${del}</div>`;
 function clist(){let d=$('clist');if(!d){d=document.createElement('datalist');d.id='clist';document.body.appendChild(d)}const lang=$('lang').value;d.innerHTML=concepts().map(c=>`<option value="${esc(c.value)}">${esc((notation(c)||'')+' '+label(c,lang))}</option>`).join('')}
 
@@ -511,7 +526,7 @@ const showC=(o,m)=>{const n=notation(o);return n&&m.get(n)===o.value?n:termText(
 function sides(c){const cmp=objs(c,I('xkos','compares')).map(o=>o.value);const src=new Set();for(const a of assocs(c).slice(0,50))for(const x of objs(a,SRC))objs(x,I('skos','inScheme')).forEach(s=>src.add(s.value));
   const tgt=new Set();for(const a of assocs(c).slice(0,50))for(const x of objs(a,TGT))objs(x,I('skos','inScheme')).forEach(s=>tgt.add(s.value));
   if(cmp.length>1&&!src.has(cmp[0])&&(src.has(cmp[1])||tgt.has(cmp[0])))[cmp[0],cmp[1]]=[cmp[1],cmp[0]];return cmp}
-function corrOf(t,lang){const rows=[];for(const[P,O,w]of [[SRC,TGT,'→'],[TGT,SRC,'←']])for(const a of st.getSubjects(P,t,null))for(const c of st.getSubjects(I('xkos','madeOf'),a,null))rows.push(`<li>${w} ${objs(a,O).map(o=>st.countQuads(o,TYPE,CONCEPT,null)?`<a href="#" data-go="${esc(o.value)}" style="color:inherit">${esc(notation(o)||local(o.value))} ${esc(label(o,lang))}</a>`:xLabel(o.value,lang)?`<span title="${esc(o.value)}">${esc(local(o.value))} ${esc(xLabel(o.value,lang))}</span>`:esc(curie(o.value))).join(' + ')||'(none)'} <span class="mute">in <a href="#" data-corr="${esc(c.value)}" style="color:inherit">${esc(sName(c.value,lang))}</a> (<a href="#" data-as="${esc(a.id)}" style="color:inherit">association</a>)</span></li>`);
+function corrOf(t,lang){const rows=[];for(const[P,O,w]of [[SRC,TGT,'→'],[TGT,SRC,'←']])for(const a of st.getSubjects(P,t,null))for(const c of st.getSubjects(I('xkos','madeOf'),a,null))rows.push(`<li>${w} ${objs(a,O).map(o=>st.countQuads(o,TYPE,CONCEPT,null)?`<a href="#" data-go="${esc(o.value)}" style="color:inherit">${esc(notation(o)||local(o.value))} ${esc(bare(o,lang))}</a>`:xName(o.value,lang)?`<span title="${esc(o.value)}">${xOne(o.value,lang)}</span>`:esc(curie(o.value))).join(' + ')||'(none)'} <span class="mute">in <a href="#" data-corr="${esc(c.value)}" style="color:inherit">${esc(sName(c.value,lang))}</a> (<a href="#" data-as="${esc(a.id)}" style="color:inherit">association</a>)</span></li>`);
   return rows.length?`<fieldset><legend>Correspondences</legend><ul>${rows.join('')}</ul></fieldset>`:''}
 function slist(){let d=$('slist');if(!d){d=document.createElement('datalist');d.id='slist';document.body.appendChild(d)}const lang=$('lang').value;d.innerHTML=schemes().map(s=>`<option value="${esc(s.value)}">${esc(label(s,lang))}</option>`).join('')}
 function corrsView(){
@@ -528,7 +543,7 @@ async function newCorr(){const u=expand($('cU').value),a=expand($('cS').value),b
 const rowAssoc=(a=null,s='',t='',h='')=>`<div class="row r-as" ${a?`data-a="${esc(a.value)}" data-b="${a.termType==='BlankNode'?1:''}"`:''}><textarea class="mono" aria-label="Source concepts" rows="${s.split('\n').length}" style="min-height:44px">${esc(s)}</textarea><textarea class="mono" aria-label="Target concepts" rows="${t.split('\n').length}" style="min-height:44px">${esc(t)}</textarea>${del}${h?`<div class="hint" style="grid-column:1/-1">${h}</div>`:''}</div>`;
 function assocRows(){
   const c=F.namedNode(curCorr),lang=$('lang').value,[a,b]=sides(c),ma=codeMap(a),mb=codeMap(b),q=asQ.trim().toLowerCase();
-  const tx=x=>(x.value+' '+[...objs(x,SRC),...objs(x,TGT)].map(o=>o.value+' '+notation(o)+' '+(label(o,lang)||xLabel(o.value,lang))).join(' ')).toLowerCase();
+  const tx=x=>(x.value+' '+[...objs(x,SRC),...objs(x,TGT)].map(o=>o.value+' '+notation(o)+' '+(label(o,lang)||xText(o.value,lang))).join(' ')).toLowerCase();
   const key=x=>{const o=objs(x,SRC)[0]||objs(x,TGT)[0];return o?notation(o)||o.value:''};
   const l=assocs(c).filter(x=>!q||tx(x).includes(q)).map(x=>[key(x),x]).sort((x,y)=>x[0].localeCompare(y[0],undefined,{numeric:true})).map(x=>x[1]);
   const pages=Math.max(1,Math.ceil(l.length/PAGE));asPage=Math.min(asPage,pages-1);const page=l.slice(asPage*PAGE,(asPage+1)*PAGE);
@@ -596,7 +611,7 @@ const langName=l=>{try{return new Intl.DisplayNames(['en'],{type:'language'}).of
 const plain=o=>o.datatype?.value===NS.rdf+'HTML'?new DOMParser().parseFromString(o.value,'text/html').body.textContent:o.value;
 const isConcept=o=>o.termType==='NamedNode'&&st.countQuads(o,TYPE,CONCEPT,null)>0;
 const ext=(u,txt)=>/^https?:\/\//i.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(txt||u)}</a>`:esc(txt||u);
-const clink=(o,lang)=>isConcept(o)?`<a href="#" data-go="${esc(o.value)}"><b>${esc(notation(o)||local(o.value))}</b> ${esc(label(o,lang))}</a>`:o.termType==='NamedNode'?(label(o,lang)?`${esc(label(o,lang))} <span class="mute">${ext(o.value)}</span>`:xLabel(o.value,lang)?`<a href="${esc(o.value)}" target="_blank" rel="noopener noreferrer" title="${esc(o.value)}"><b>${esc(local(o.value))}</b> ${esc(xLabel(o.value,lang))}</a> <span class="mute xu">${esc(o.value)}</span>`:ext(o.value)):esc(plain(o));
+const clink=(o,lang)=>isConcept(o)?`<a href="#" data-go="${esc(o.value)}"><b>${esc(notation(o)||local(o.value))}</b> ${esc(bare(o,lang))}</a>`:o.termType==='NamedNode'?(label(o,lang)?`${esc(label(o,lang))} <span class="mute">${ext(o.value)}</span>`:xName(o.value,lang)?`<a href="${esc(o.value)}" target="_blank" rel="noopener noreferrer" title="${esc(o.value)}">${xOne(o.value,lang)}</a> <span class="mute xu">${esc(o.value)}</span>`:ext(o.value)):esc(plain(o));
 const uniq=a=>[...new Map(a.map(o=>[o.value,o])).values()];
 // texts in the display language, without a language tag, or in every language when there is none
 const inLang=(ls,lang)=>{const a=ls.filter(o=>o.language===lang||!o.language);return a.length?a:ls};
@@ -624,7 +639,7 @@ function viewC(){
   const skip=new Set([...MANAGED]);
   $('pane').innerHTML=`<article class="view">
   ${trail.length?`<nav class="crumbs" aria-label="Broader concepts">${trail.map(c=>`<a href="#" data-go="${esc(c.value)}">${esc(notation(c)||label(c,lang))}</a>`).join(' › ')}</nav>`:''}
-  ${main?`<div class="code">${esc(main)}</div>`:''}<h2>${esc(label(t,lang)||local(sel))}</h2>
+  ${main?`<div class="code">${esc(main)}</div>`:''}<h2>${esc((main?bare(t,lang):label(t,lang))||local(sel))}</h2>
   ${objs(t,I('owl','deprecated')).some(o=>o.value==='true'||o.value==='1')?'<p><span class="pill wrn">Deprecated</span></p>':''}
   <div class="uri">${ext(sel)}</div>
   ${vsec('Description',(alt.length?vrow('Alternative label',texts(alt,lang)):'')+notes)}
@@ -680,7 +695,7 @@ function assocsView(keep){
 function acRows(){
   const lang=$('lang').value,q=acQ.trim().toLowerCase();
   const base=acF==='-'?allAssocs().filter(x=>!corrsOf(x).length):acF?uniq(assocs(termOf(acF))):allAssocs();
-  const text=x=>[x.value,...[SRC,TGT].flatMap(P=>objs(x,P).map(o=>o.value+' '+notation(o)+' '+(label(o,lang)||xLabel(o.value,lang))))].join(' ').toLowerCase();
+  const text=x=>[x.value,...[SRC,TGT].flatMap(P=>objs(x,P).map(o=>o.value+' '+notation(o)+' '+(label(o,lang)||xText(o.value,lang))))].join(' ').toLowerCase();
   const key=x=>{const o=objs(x,SRC)[0]||objs(x,TGT)[0];return o?notation(o)||o.value:x.value};
   const l=base.filter(x=>!q||text(x).includes(q)).map(x=>[key(x),x]).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true})).map(x=>x[1]);
   const pages=Math.max(1,Math.ceil(l.length/PAGE));acP=Math.max(0,Math.min(acP,pages-1));

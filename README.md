@@ -10,11 +10,17 @@ Press **View** for a read-only display of the vocabulary: overview of the scheme
 - `?view&file=examples/xkos_example.ttl` opens a Turtle file in the viewer: a file of this repository, or a full web address (the other site must allow it with CORS).
 - The viewer saves nothing. A file opened in it does not replace the vocabulary saved by the editor, unless you press Edit and confirm.
 
-## Labels from Cellar
+## Labels of outside resources
 
-Countries, NUTS and GEONOM resources that a vocabulary points to are shown with their label, for example in the concept associations. Browsers cannot query Cellar from another site (no CORS header), so the labels are stored in `labels/`. They are only displayed: they are never added to the vocabulary or to the export.
+General rule: every resource that a vocabulary points to (mappings, concept associations, schemes, any other object) is shown with a label:
 
-Refresh them with `python3 build/cellar_labels.py`. To cover another vocabulary, add a line to `SETS` in that script.
+1. the label in the file itself;
+2. otherwise the label of its publisher: Cellar (data.europa.eu classifications such as NACE, CPA, CN, PRODCOM, NUTS, GEONOM; Publications Office authority lists; EuroVoc) or Caliper (ISIC, CPC and FAO classifications);
+3. otherwise the URI.
+
+Browsers cannot query these endpoints from another site (CORS), so the labels are stored in `labels/`, one file per namespace. The page loads only the files it needs, and sends nothing about the vocabulary. The labels are only displayed: they are never added to the vocabulary or to the export.
+
+Refresh them with `python3 build/labels.py`. New schemes of Cellar and Caliper are found automatically. The prototype keeps the English labels, and the labels without a language (NUTS). Other languages can be added in `LANGS`, in that script.
 
 ## Features
 

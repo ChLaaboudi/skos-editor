@@ -1,45 +1,76 @@
 {
- "source": "https://publications.europa.eu/webapi/rdf/sparql",
- "date": "2026-12-23",
- "sets": [
-  {
-   "file": "countries.json",
-   "name": "Countries and territories",
-   "prefix": "http://publications.europa.eu/resource/authority/country/",
-   "count": 349
-  },
-  {
-   "file": "nuts.json",
-   "name": "NUTS",
-   "prefix": "http://data.europa.eu/nuts/code/",
-   "count": 3555
-  },
-  {
-   "file": "geonom.json",
-   "name": "GEONOM countries",
-   "prefix": "http://data.europa.eu/4j8/geonom/",
-   "count": 252
-  },
-  {
-   "file": "geonom2025.json",
-   "name": "GEONOM 2025 zones",
-   "prefix": "http://data.europa.eu/4j8/geonom2025/",
-   "count": 57
-  }
+ "sources": [
+  "Cellar",
+  "Caliper"
  ],
- "schemes": {
-  "http://data.europa.eu/4j8/geonom/geonom2025": {
-   "de": "VERZEICHNIS DER LÄNDER UND GEBIETE FÜR DIE EUROPÄISCHEN STATISTIKEN ÜBER DEN INTERNATIONALEN WARENVERKEHR (GEONOM 2025)",
-   "en": "NOMENCLATURE OF COUNTRIES AND TERRITORIES FOR THE EUROPEAN STATISTICS ON INTERNATIONAL TRADE IN GOODS (GEONOM 2025)",
-   "fr": "NOMENCLATURE DES PAYS ET TERRITOIRES POUR LES STATISTIQUES EUROPÉENNES DU COMMERCE INTERNATIONAL DE BIENS (GEONOM 2025)"
-  },
-  "http://data.europa.eu/nuts": {
-   "": "NOMENCLATURE OF TERRITORIAL UNITS FOR STATISTICS (NUTS)"
-  },
-  "http://publications.europa.eu/resource/authority/country": {
-   "de": "Länder und Gebiete",
-   "en": "Countries and territories",
-   "fr": "Pays et territoires"
-  }
+ "date": "2026-12-23",
+ "count": 318075,
+ "sets": {
+  "http://data.europa.eu/3t3/agriprod/": "3t3-agriprod.json",
+  "http://data.europa.eu/6p8/low2015/": "6p8-low2015.json",
+  "http://data.europa.eu/8mn/euroscivoc#": "8mn-euroscivoc.json",
+  "http://data.europa.eu/8mn/euroscivoc/": "8mn-euroscivoc-b.json",
+  "http://data.europa.eu/8qr/estat_geo/": "8qr-estat-geo.json",
+  "http://data.europa.eu/bkc/": "bkc.json",
+  "http://data.europa.eu/cpv/cpv/": "cpv-cpv.json",
+  "http://data.europa.eu/cpv/cpvsuppl/": "cpv-cpvsuppl.json",
+  "http://data.europa.eu/ed1/ecoicop/": "ed1-ecoicop.json",
+  "http://data.europa.eu/ed1/ecoicop2/": "ed1-ecoicop2.json",
+  "http://data.europa.eu/ehl/cpa2008/": "ehl-cpa2008.json",
+  "http://data.europa.eu/ehl/cpa21/": "ehl-cpa21.json",
+  "http://data.europa.eu/ehl/cpa22/": "ehl-cpa22.json",
+  "http://data.europa.eu/ett/kos/": "ett-kos.json",
+  "http://data.europa.eu/ih3/legal-form/": "ih3-legal-form.json",
+  "http://data.europa.eu/k8r/tglossary/": "k8r-tglossary.json",
+  "http://data.europa.eu/nuts/code/": "nuts-code.json",
+  "http://data.europa.eu/oxm/lucas2022/": "oxm-lucas2022.json",
+  "http://data.europa.eu/p8c/ct_citizen/": "p8c-ct-citizen.json",
+  "http://data.europa.eu/qw1/prodcom2019/": "qw1-prodcom2019.json",
+  "http://data.europa.eu/qw1/prodcom2021/": "qw1-prodcom2021.json",
+  "http://data.europa.eu/qw1/prodcom2022/": "qw1-prodcom2022.json",
+  "http://data.europa.eu/qw1/prodcom2023/": "qw1-prodcom2023.json",
+  "http://data.europa.eu/qw1/prodcom2024/": "qw1-prodcom2024.json",
+  "http://data.europa.eu/qw1/prodcom2025/": "qw1-prodcom2025.json",
+  "http://data.europa.eu/qw1/prodcom2026/": "qw1-prodcom2026.json",
+  "http://data.europa.eu/sdg/": "sdg.json",
+  "http://data.europa.eu/snb/qdr/": "snb-qdr.json",
+  "http://data.europa.eu/t6w/ct_birth/": "t6w-ct-birth.json",
+  "http://data.europa.eu/ux2/nace2.1/": "ux2-nace2.1.json",
+  "http://data.europa.eu/ux2/nace2/": "ux2-nace2.json",
+  "http://data.europa.eu/uxp/": "uxp.json",
+  "http://data.europa.eu/xsp/cn2017/": "xsp-cn2017.json",
+  "http://data.europa.eu/xsp/cn2018/": "xsp-cn2018.json",
+  "http://data.europa.eu/xsp/cn2019/": "xsp-cn2019.json",
+  "http://data.europa.eu/xsp/cn2020/": "xsp-cn2020.json",
+  "http://data.europa.eu/xsp/cn2021/": "xsp-cn2021.json",
+  "http://data.europa.eu/xsp/cn2022/": "xsp-cn2022.json",
+  "http://data.europa.eu/xsp/cn2023/": "xsp-cn2023.json",
+  "http://data.europa.eu/xsp/cn2024/": "xsp-cn2024.json",
+  "http://data.europa.eu/xsp/cn2025/": "xsp-cn2025.json",
+  "http://data.europa.eu/xsp/cn2026/": "xsp-cn2026.json",
+  "http://data.europa.eu/xsp/cn2027/": "xsp-cn2027.json",
+  "http://eurovoc.europa.eu/": "eurovoc.europa.eu.json",
+  "http://publications.europa.eu/resource/authority/atu/": "atu.json",
+  "http://publications.europa.eu/resource/authority/class-sum-leg/": "class-sum-leg.json",
+  "http://publications.europa.eu/resource/authority/corporate-body/": "corporate-body.json",
+  "http://publications.europa.eu/resource/authority/country/": "country.json",
+  "http://publications.europa.eu/resource/authority/dir-eu-legal-act/": "dir-eu-legal-act.json",
+  "http://publications.europa.eu/resource/authority/language/": "language.json",
+  "http://publications.europa.eu/resource/authority/multilingual/": "multilingual.json",
+  "http://publications.europa.eu/resource/authority/place/": "place.json",
+  "http://publications.europa.eu/resource/authority/pub_coll/": "pub-coll.json",
+  "http://publications.europa.eu/resource/authority/pub_lang/": "pub-lang.json",
+  "http://publications.europa.eu/resource/authority/pub_lngiso/": "pub-lngiso.json",
+  "http://publications.europa.eu/resource/authority/resource-type/": "resource-type.json",
+  "http://publications.europa.eu/resource/authority/site/": "site.json",
+  "http://publications.europa.eu/resource/authority/subject-matter/": "subject-matter.json",
+  "https://stats.fao.org/NOCS/": "stats.fao.org-NOCS.json",
+  "https://stats.fao.org/classifications/CPC/v2.1/ag/": "stats.fao.org-classifications-CPC-v2.1-ag.json",
+  "https://stats.fao.org/classifications/FCL/": "stats.fao.org-classifications-FCL.json",
+  "https://stats.fao.org/classifications/FPCD/v2022/": "stats.fao.org-classifications-FPCD-v2022.json",
+  "https://stats.fao.org/classifications/WCA2020/crops/": "stats.fao.org-classifications-WCA2020-crops.json",
+  "https://unstats.un.org/classifications/CPC/v2.0/": "unstats.un.org-classifications-CPC-v2.0.json",
+  "https://unstats.un.org/classifications/CPC/v2.1/": "unstats.un.org-classifications-CPC-v2.1.json",
+  "https://unstats.un.org/classifications/ISIC/rev4/": "unstats.un.org-classifications-ISIC-rev4.json"
  }
 }
