@@ -10,6 +10,12 @@ Press **View** for a read-only display of the vocabulary: overview of the scheme
 - `?view&file=examples/xkos_example.ttl` opens a Turtle file in the viewer: a file of this repository, or a full web address (the other site must allow it with CORS).
 - The viewer saves nothing. A file opened in it does not replace the vocabulary saved by the editor, unless you press Edit and confirm.
 
+## Labels from Cellar
+
+Countries, NUTS and GEONOM resources that a vocabulary points to are shown with their label, for example in the concept associations. Browsers cannot query Cellar from another site (no CORS header), so the labels are stored in `labels/`. They are only displayed: they are never added to the vocabulary or to the export.
+
+Refresh them with `python3 build/cellar_labels.py`. To cover another vocabulary, add a line to `SETS` in that script.
+
 ## Features
 
 - Open a SKOS vocabulary from a Turtle file, by pasting Turtle, or load the bundled example (Eurostat authoritative domains, 288 concepts).
@@ -51,6 +57,7 @@ shapes/xkos-shapes.ttl
 shapes/authoritative-domains-profile.ttl
 examples/authoritative_domains.ttl
 examples/xkos_example.ttl
+labels/index.json (and the files it lists)
 build/entry.mjs
 README.md
 ```

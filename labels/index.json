@@ -1,0 +1,45 @@
+{
+ "source": "https://publications.europa.eu/webapi/rdf/sparql",
+ "date": "2026-12-23",
+ "sets": [
+  {
+   "file": "countries.json",
+   "name": "Countries and territories",
+   "prefix": "http://publications.europa.eu/resource/authority/country/",
+   "count": 349
+  },
+  {
+   "file": "nuts.json",
+   "name": "NUTS",
+   "prefix": "http://data.europa.eu/nuts/code/",
+   "count": 3555
+  },
+  {
+   "file": "geonom.json",
+   "name": "GEONOM countries",
+   "prefix": "http://data.europa.eu/4j8/geonom/",
+   "count": 252
+  },
+  {
+   "file": "geonom2025.json",
+   "name": "GEONOM 2025 zones",
+   "prefix": "http://data.europa.eu/4j8/geonom2025/",
+   "count": 57
+  }
+ ],
+ "schemes": {
+  "http://data.europa.eu/4j8/geonom/geonom2025": {
+   "de": "VERZEICHNIS DER LÄNDER UND GEBIETE FÜR DIE EUROPÄISCHEN STATISTIKEN ÜBER DEN INTERNATIONALEN WARENVERKEHR (GEONOM 2025)",
+   "en": "NOMENCLATURE OF COUNTRIES AND TERRITORIES FOR THE EUROPEAN STATISTICS ON INTERNATIONAL TRADE IN GOODS (GEONOM 2025)",
+   "fr": "NOMENCLATURE DES PAYS ET TERRITOIRES POUR LES STATISTIQUES EUROPÉENNES DU COMMERCE INTERNATIONAL DE BIENS (GEONOM 2025)"
+  },
+  "http://data.europa.eu/nuts": {
+   "": "NOMENCLATURE OF TERRITORIAL UNITS FOR STATISTICS (NUTS)"
+  },
+  "http://publications.europa.eu/resource/authority/country": {
+   "de": "Länder und Gebiete",
+   "en": "Countries and territories",
+   "fr": "Pays et territoires"
+  }
+ }
+}
